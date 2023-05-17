@@ -1,2 +1,2 @@
-# voicecoin-portal-v2
+# voiceweb-portal-v2
 Voiceweb web portal
