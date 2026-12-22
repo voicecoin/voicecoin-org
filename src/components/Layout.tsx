@@ -42,23 +42,20 @@ function HeaderSearch() {
 }
 
 const nav = [
-  ['/search', 'Names'],
-  ['/names', 'My names'],
-  ['/voiceid', 'VoiceID'],
-  ['/wallet', 'Wallet'],
-  ['/explorer', 'Explorer'],
   ['/download', 'Download'],
+  ['/mining', 'Mining'],
+  ['/search', 'Names'],
+  ['/explorer', 'Explorer'],
+  ['/wallet', 'Web wallet'],
 ] as const
 
 export function Layout({ children }: { children: ReactNode }) {
   const w = useWallet()
   return (
     <div className="app">
-      <div className="glow" />
-      <div className="grid-bg" />
       <header className="header">
         <div className="container">
-          <Link to="/" className="brand"><img src="/logo-white.png" alt="VoiceCoin" height={26} /></Link>
+          <Link to="/" className="brand"><img src="/logo.png" alt="" height={30} /> VoiceCoin</Link>
           <nav className="nav">
             {nav.map(([to, label]) => <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : '')}>{label}</NavLink>)}
           </nav>

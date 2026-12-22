@@ -13,8 +13,12 @@ test('register a .voice name end to end', async ({ page }) => {
   const label = 'e2e' + Date.now().toString(36)
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('keeping forever')
-  await expect(page.getByText(/ICO|Token sale|Buy tokens/i)).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('VoiceCoin')
+  // Home is only: wallet download, mining, names, explorer. No ICO or token sale.
+  await expect(page.getByTestId('home-actions').locator('.card')).toHaveCount(4)
+  await expect(page.getByText(/\bICO\b|token sale|buy tokens|presale/i)).toHaveCount(0)
+  await page.getByRole('link', { name: /How to mine/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Mining')
 
   // Wallet
   await page.goto('/wallet')

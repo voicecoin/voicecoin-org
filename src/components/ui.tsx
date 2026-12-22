@@ -7,11 +7,10 @@ function hash(s: string) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
   return h >>> 0
 }
+// Plain look: one flat, muted colour per name (no gradients).
 export function gradientFor(seed: string) {
   const h = hash(seed)
-  const a = 230 + (h % 80) // violet to magenta, the VoiceCoin range
-  const b = (a + 30 + ((h >> 9) % 60)) % 360
-  return `linear-gradient(135deg, hsl(${a} 75% 60%), hsl(${b} 80% 48%))`
+  return `hsl(${230 + (h % 40)} 30% 42%)`
 }
 
 export function Avatar({ seed, size = 40, className = '' }: { seed: string; size?: number; className?: string }) {

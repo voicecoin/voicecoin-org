@@ -13,6 +13,7 @@ import { WalletPage } from './pages/WalletPage'
 import { VoiceIDPage } from './pages/VoiceID'
 import { Explorer, ExplorerBlock, ExplorerTx } from './pages/Explorer'
 import { Download } from './pages/Download'
+import { Mining } from './pages/Mining'
 
 function ScrollTop() {
   const { pathname } = useLocation()
@@ -42,6 +43,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/explorer/block/:id" element={<ExplorerBlock />} />
             <Route path="/explorer/tx/:txid" element={<ExplorerTx />} />
             <Route path="/download" element={<Download />} />
+            <Route path="/mining" element={<Mining />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Layout>
