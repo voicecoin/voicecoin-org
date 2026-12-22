@@ -13,11 +13,13 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+html { background: var(--bg); }
 html.l-zh .en, html.l-en .zh { display: none !important; }
 body {
   margin: 0;
   font: 16px/1.65 system-ui, -apple-system, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
-  background: radial-gradient(ellipse at top, var(--bg-2), var(--bg) 60%) fixed;
+  background: radial-gradient(ellipse at top, var(--bg-2), var(--bg) 900px) no-repeat;
+  min-height: 100vh;
   color: var(--text);
 }
 a { color: var(--purple-2); }
@@ -74,6 +76,7 @@ table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid #3b3672; font-variant-numeric: tabular-nums; }
 th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
 tfoot td { font-weight: 700; }
+tfoot td:last-child { text-align: right; }
 tr.more td { text-align: left; color: var(--muted); }
 .table-wrap { overflow-x: auto; }
 .note { color: var(--muted); font-size: 0.9rem; }
@@ -83,7 +86,7 @@ tr.more td { text-align: left; color: var(--muted); }
 .yes h3 { color: var(--ok); }
 .no h3 { color: var(--warn); }
 
-form.lookup { display: flex; gap: 10px; flex-wrap: wrap; }
+form.lookup { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 form.lookup input {
   flex: 1; min-width: 220px; padding: 10px 12px; border-radius: 8px; border: 1px solid #4a438f;
   background: #120f30; color: var(--text); font: inherit; font-family: var(--mono);
