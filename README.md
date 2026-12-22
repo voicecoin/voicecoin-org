@@ -1,2 +1,33 @@
-# voiceweb-portal-v2
-Voiceweb web portal
+# voicecoin.org
+
+The VoiceCoin website: search and register `.voice` names, link a voiceprint (VoiceID),
+hold VC in a self-custodial wallet, and browse the chain. Modelled on the AGIN Names
+registrar; the chain is VoiceCoin (Namecoin-based, see github.com/voicecoin/voicecoin).
+
+```
+browser (keys stay here, signs locally)  ->  gateway (server/gateway.mjs, read-only)  ->  voicecoind
+```
+
+- `src/core/`: wallet core vendored from `voicecoin-wallet` (keys, tx builder, name scripts,
+  voiceprint v2, encrypted vault). Commit in `src/core/VENDORED_FROM`.
+- `src/lib/gateway.ts`: the wallet `Backend` over the gateway.
+- `server/gateway.mjs`: JSON API over the node's RPC (whitelisted calls only; the only write
+  is `sendrawtransaction` of a transaction the browser signed). Keeps its own script index
+  because voicecoind has none. Regtest adds `/api/regtest/faucet` and `/api/regtest/mine`.
+- `legacy/`: the 2018 static site, kept for history, not served.
+
+## Run it on regtest
+
+```sh
+voicecoind -regtest -txindex -rpcuser=u -rpcpassword=p -rpcport=18643 -fallbackfee=0.001
+voicecoin-cli -regtest -rpcport=18643 -rpcuser=u -rpcpassword=p createwallet faucet
+voicecoin-cli -regtest -rpcport=18643 -rpcuser=u -rpcpassword=p -generate 110
+
+npm install
+PORT=8788 VC_RPC_USER=u VC_RPC_PASSWORD=p VC_FAUCET_WALLET=faucet npm run gateway
+npm run dev                      # http://localhost:5180, /api proxied to :8788
+npm run e2e                      # Playwright: wallet, faucet, reserve, 12 blocks, register, renew, send
+npx tsx scripts/smoke-chain.ts   # the same chain path without a browser
+```
+
+Production: build with `VITE_VC_GATEWAY=https://<gateway host>` or serve `/api` from the same host.
