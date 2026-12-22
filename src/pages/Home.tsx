@@ -88,7 +88,9 @@ export function Home() {
   )
 }
 
-// Speech bubble over the coin: three short lines, changing slowly (one every 5 s, soft fade).
+// Speech bubble over the coin: three short lines, one every 2 minutes with a soft fade.
+const BUBBLE_EVERY_MS = 2 * 60 * 1000
+
 const LINES = [
   'Your voice, your coin.',
   'Register your .voice name in two steps.',
@@ -104,7 +106,7 @@ function Bubble() {
     const id = window.setInterval(() => {
       setShown(false)
       t = window.setTimeout(() => { setI((n) => (n + 1) % LINES.length); setShown(true) }, 800)
-    }, 5000)
+    }, BUBBLE_EVERY_MS)
     return () => { window.clearInterval(id); window.clearTimeout(t) }
   }, [])
   return (
