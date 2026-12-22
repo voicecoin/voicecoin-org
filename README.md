@@ -25,7 +25,7 @@ voicecoin-cli -regtest -rpcport=18643 -rpcuser=u -rpcpassword=p -generate 110
 
 npm install
 PORT=8788 VC_RPC_USER=u VC_RPC_PASSWORD=p VC_FAUCET_WALLET=faucet npm run gateway
-npm run dev                      # http://localhost:5180, /api proxied to :8788
+npm run dev                      # http://localhost:5180 (PORT=... to change), /api proxied to :8788
 npm run e2e                      # Playwright: wallet, faucet, reserve, 12 blocks, register, renew, send
 npx tsx scripts/smoke-chain.ts   # the same chain path without a browser
 ```

@@ -98,7 +98,7 @@ a.line:hover { border-color: var(--border-strong); text-decoration: none; }
 @media (max-width: 860px) { .cards.three, .cards.four { grid-template-columns: 1fr; } }
 
 /* ---------- dogecoin.com-style layout (static, no animation) ---------- */
-:root { --vc-dark: #0f1016; --vc-accent: #5b5be6; --vc-accent-d: #4646c4; }
+:root { --vc-dark: #06080e; --vc-accent: #5b5be6; --vc-accent-d: #4646c4; }
 a { color: var(--vc-accent); }
 .btn.primary { background: var(--vc-accent); border-color: var(--vc-accent); border-radius: 999px; }
 .btn.primary:hover { background: var(--vc-accent-d); }
@@ -117,20 +117,10 @@ a { color: var(--vc-accent); }
 .pill.alt { background: #fff; color: var(--vc-accent); }
 .pill.alt:hover { background: #f1f1fd; }
 
-.vc-hero {
-  background-color: var(--vc-dark);
-  background-image:
-    radial-gradient(1px 1px at 12% 22%, #ffffff55 50%, transparent 51%),
-    radial-gradient(1px 1px at 33% 68%, #ffffff40 50%, transparent 51%),
-    radial-gradient(1px 1px at 58% 14%, #ffffff50 50%, transparent 51%),
-    radial-gradient(1px 1px at 76% 52%, #ffffff40 50%, transparent 51%),
-    radial-gradient(1px 1px at 89% 26%, #ffffff55 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 22% 84%, #ffffff35 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 67% 88%, #ffffff35 50%, transparent 51%);
-  background-size: 420px 420px;
-  color: #fff; text-align: center;
-}
-.vc-hero-in { padding: 72px 24px 80px; }
+.vc-hero { position: relative; overflow: hidden; background: #06080e; color: #fff; text-align: center; }
+.vc-qfield { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.vc-hero-in { position: relative; }
+.vc-hero-in { padding: 80px 24px 88px; }
 .vc-coin-wrap { position: relative; display: inline-block; }
 .vc-coin { display: block; }
 .vc-bubble { position: absolute; left: calc(100% - 10px); top: 18px; width: 190px; background: #f1f1f4; color: #222; border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.45; text-align: center; }
@@ -174,3 +164,14 @@ a { color: var(--vc-accent); }
   .vc-foot-cols { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 600px) { .vc-steps { grid-template-columns: 1fr; } .vc-title { font-size: 44px; } }
+
+/* wider layout, as on dogecoin.com (~1200px content) */
+.container { max-width: 1240px; padding-left: 32px; padding-right: 32px; }
+.vc-two { gap: 72px; }
+.vc-steps { gap: 36px; }
+@media (max-width: 640px) { .container { padding-left: 16px; padding-right: 16px; } }
+
+/* the one exception to "no animation": the hero bubble fades between its lines */
+.vc-bubble { min-height: 66px; display: flex; align-items: center; justify-content: center; }
+.vc-bubble-text { opacity: 1; transform: none; transition: opacity .8s ease, transform .8s ease !important; }
+.vc-bubble-text.out { opacity: 0; transform: translateY(4px); }

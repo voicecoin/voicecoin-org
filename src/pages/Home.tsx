@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { QuantumField } from '../components/QuantumField'
 import { Link, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { useWallet } from '../state/wallet'
@@ -14,10 +15,11 @@ export function Home() {
   return (
     <>
       <section className="vc-hero">
+        <QuantumField />
         <div className="container vc-hero-in">
           <div className="vc-coin-wrap">
             <img src="/brand/icon.svg" alt="" className="vc-coin" width={220} height={220} />
-            <div className="vc-bubble">Register your .voice name in two steps.</div>
+            <Bubble />
           </div>
           <h1 className="vc-title">Voicecoin</h1>
           <p className="vc-tag">your voice, kept forever</p>
@@ -83,5 +85,31 @@ export function Home() {
         </div>
       </section>
     </>
+  )
+}
+
+// Speech bubble over the coin: three short lines, changing slowly (one every 5 s, soft fade).
+const LINES = [
+  'Your voice, your coin.',
+  'Register your .voice name in two steps.',
+  'Your name, kept on the chain forever.',
+]
+
+function Bubble() {
+  const [i, setI] = useState(0)
+  const [shown, setShown] = useState(true)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let t: number | undefined
+    const id = window.setInterval(() => {
+      setShown(false)
+      t = window.setTimeout(() => { setI((n) => (n + 1) % LINES.length); setShown(true) }, 800)
+    }, 5000)
+    return () => { window.clearInterval(id); window.clearTimeout(t) }
+  }, [])
+  return (
+    <div className="vc-bubble" aria-live="polite">
+      <span className={`vc-bubble-text${shown ? '' : ' out'}`}>{LINES[i]}</span>
+    </div>
   )
 }
