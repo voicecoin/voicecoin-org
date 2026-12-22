@@ -55,7 +55,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="app">
       <header className="header">
         <div className="container">
-          <Link to="/" className="brand"><img src="/logo.png" alt="" height={30} /> VoiceCoin</Link>
+          <Link to="/" className="brand"><img src="/brand/light-background.svg" alt="VoiceCoin" height={34} /></Link>
           <nav className="nav">
             {nav.map(([to, label]) => <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : '')}>{label}</NavLink>)}
           </nav>

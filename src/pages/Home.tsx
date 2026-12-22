@@ -16,6 +16,7 @@ export function Home() {
   return (
     <>
       <section className="hero container">
+        <img src="/brand/icon.svg" alt="" width={96} height={96} style={{ display: 'block', margin: '0 auto 20px' }} />
         <h1>VoiceCoin</h1>
         <p className="lead">A peer-to-peer coin with .voice names. Your voice is worth keeping forever.</p>
         <form className="searchbox" onSubmit={(e) => { e.preventDefault(); const v = q.trim(); if (v) navigate(`/search?q=${encodeURIComponent(v)}`) }}>
