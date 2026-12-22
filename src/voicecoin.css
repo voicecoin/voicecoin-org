@@ -1,0 +1,21 @@
+/* VoiceCoin brand on top of the shared registrar styles (styles.css, from AGIN Names). */
+:root {
+  --violet: #7c5cff;
+  --cyan: #c084fc;
+  --grad: linear-gradient(135deg, #5b5be6 0%, #7c5cff 50%, #b14be0 100%);
+}
+.brand img { display: block; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.line .k { color: var(--muted); font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+a.line { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); }
+a.line:hover { border-color: var(--border-strong); }
+.cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ok-text { color: var(--ok); }
+.warn-text { color: var(--warn); }
+.alert.info { color: var(--muted); }
+.xp-pre { background: #0b0b14; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; font-family: var(--mono); font-size: 13px; overflow-x: auto; }
+.word small { color: var(--faint); margin-right: 4px; }
+.panel + .panel, .two-col > div > .panel + .panel { margin-top: 16px; }
+.sfx { color: var(--faint); }
+@media (max-width: 860px) { .cards.three { grid-template-columns: 1fr; } }
+.nav a { white-space: nowrap; }

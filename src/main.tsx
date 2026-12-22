@@ -1,0 +1,51 @@
+import { StrictMode, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import './styles.css'
+import './voicecoin.css'
+import { WalletProvider } from './state/wallet'
+import { Layout } from './components/Layout'
+import { Home } from './pages/Home'
+import { SearchPage } from './pages/SearchPage'
+import { NamePage } from './pages/NamePage'
+import { MyNames } from './pages/MyNames'
+import { WalletPage } from './pages/WalletPage'
+import { VoiceIDPage } from './pages/VoiceID'
+import { Explorer, ExplorerBlock, ExplorerTx } from './pages/Explorer'
+import { Download } from './pages/Download'
+
+function ScrollTop() {
+  const { pathname } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  return null
+}
+
+function NotFound() {
+  return <div className="page container"><div className="panel"><h3>Page not found</h3><Link to="/" className="btn">Home</Link></div></div>
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <WalletProvider>
+        <ScrollTop />
+        <Layout>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/name/:name" element={<NamePage />} />
+            <Route path="/names" element={<MyNames />} />
+            <Route path="/wallet" element={<WalletPage />} />
+            <Route path="/voiceid" element={<VoiceIDPage />} />
+            <Route path="/voiceid/:domain" element={<VoiceIDPage />} />
+            <Route path="/explorer" element={<Explorer />} />
+            <Route path="/explorer/block/:id" element={<ExplorerBlock />} />
+            <Route path="/explorer/tx/:txid" element={<ExplorerTx />} />
+            <Route path="/download" element={<Download />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Layout>
+      </WalletProvider>
+    </BrowserRouter>
+  </StrictMode>,
+)
