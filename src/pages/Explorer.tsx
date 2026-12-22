@@ -36,7 +36,7 @@ export function Explorer() {
   const names = useLoad<{ name: string; height: number }[]>('/names/recent', [w.tip])
   return (
     <div className="page container">
-      <div className="page-head"><div><h1><Blocks size={26} /> Explorer</h1><p>VoiceCoin {w.net?.label} · height {w.tip.toLocaleString()}</p></div></div>
+      <div className="page-head"><div><h1><Blocks size={26} /> Explorer</h1><p>Voicecoin {w.net?.label} · height {w.tip.toLocaleString()}</p></div></div>
       <ExplorerSearch />
       <div className="two-col">
         <div className="panel">

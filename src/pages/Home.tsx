@@ -19,7 +19,7 @@ export function Home() {
             <img src="/brand/icon.svg" alt="" className="vc-coin" width={220} height={220} />
             <div className="vc-bubble">Register your .voice name in two steps.</div>
           </div>
-          <h1 className="vc-title">VOICECOIN</h1>
+          <h1 className="vc-title">Voicecoin</h1>
           <p className="vc-tag">your voice, kept forever</p>
           <form className="vc-search" onSubmit={(e) => { e.preventDefault(); const v = q.trim(); if (v) navigate(`/search?q=${encodeURIComponent(v)}`) }}>
             <Search size={20} />
@@ -32,9 +32,9 @@ export function Home() {
 
       <section className="vc-sec container vc-two">
         <div>
-          <h2>What is VoiceCoin?</h2>
+          <h2>What is Voicecoin?</h2>
           <p className="vc-lead">An open-source peer-to-peer coin with names on its blockchain.</p>
-          <p>VoiceCoin is a decentralized network of nodes that keeps a public ledger of coins and of <b>.voice names</b>. A name can point to a payment address and to a voiceprint its holder chooses to publish. The chain records which name points to what; it does not judge or certify anyone.</p>
+          <p>Voicecoin is a decentralized network of nodes that keeps a public ledger of coins and of <b>.voice names</b>. A name can point to a payment address and to a voiceprint its holder chooses to publish. The chain records which name points to what; it does not judge or certify anyone.</p>
           <p>It is built on Namecoin and is merge-mined with it. There are 21 billion VC in total, released by mining. Nobody sells coins in advance.</p>
         </div>
         <div className="vc-two-img"><img src="/brand/icon.svg" alt="" width={200} height={200} /></div>
@@ -46,13 +46,13 @@ export function Home() {
           <li>
             <span className="n">01</span>
             <h3>Get a wallet</h3>
-            <p>Run VoiceCoin Core on your computer, or open the web wallet here. Your keys stay on your device.</p>
+            <p>Run Voicecoin Core on your computer, or open the web wallet here. Your keys stay on your device.</p>
             <div className="row"><Link className="pill" to="/download">Download</Link><Link className="pill alt" to="/wallet">Web wallet</Link></div>
           </li>
           <li>
             <span className="n">02</span>
             <h3>Get some VC</h3>
-            <p>Mine VoiceCoin with a merged-mining pool, or receive VC from someone at your wallet address.{regtest ? ' On this test network the web wallet has a faucet.' : ''}</p>
+            <p>Mine Voicecoin with a merged-mining pool, or receive VC from someone at your wallet address.{regtest ? ' On this test network the web wallet has a faucet.' : ''}</p>
             <div className="row"><Link className="pill" to="/mining">How to mine</Link></div>
           </li>
           <li>
@@ -64,7 +64,7 @@ export function Home() {
           <li>
             <span className="n">04</span>
             <h3>See it on the chain</h3>
-            <p>Look up blocks, transactions and names in the explorer, read straight from a VoiceCoin node.</p>
+            <p>Look up blocks, transactions and names in the explorer, read straight from a Voicecoin node.</p>
             <div className="row"><Link className="pill" to="/explorer">Explorer</Link></div>
           </li>
         </ol>
@@ -76,7 +76,7 @@ export function Home() {
           <div className="vc-faq">
             <details><summary>What does a name cost?</summary><p>Network fees only, plus 0.01 VC that stays locked in the name while you hold it.</p></details>
             <details><summary>What happens when a name expires?</summary><p>A name lives about one year (52,560 blocks) after its last update. Renewing is an update with the same value. If it lapses, anyone can register it.</p></details>
-            <details><summary>How is VoiceCoin mined?</summary><p>By merged mining with Namecoin: a pool mining Namecoin can mine VoiceCoin with the same work. See <Link to="/mining">Mining</Link>.</p></details>
+            <details><summary>How is Voicecoin mined?</summary><p>By merged mining with Namecoin: a pool mining Namecoin can mine Voicecoin with the same work. See <Link to="/mining">Mining</Link>.</p></details>
             <details><summary>Is a voiceprint audio?</summary><p>No. It is a short speaker embedding, not a recording. Once inscribed it is public and permanent.</p></details>
             <details><summary>Where are my keys?</summary><p>Only on your device. The web wallet encrypts them with your passphrase in this browser and sends the network signed transactions only. Keep your recovery phrase offline.</p></details>
           </div>

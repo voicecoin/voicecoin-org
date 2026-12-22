@@ -1,4 +1,4 @@
-// Backend over the VoiceCoin gateway (server/gateway.mjs). Same contract as the wallet's
+// Backend over the Voicecoin gateway (server/gateway.mjs). Same contract as the wallet's
 // ElectrumX backend: scripts and signed raw transactions go out, nothing secret.
 import { BackendError, type Backend, type ChainTip, type HistoryEntry, type NameRecord, type Utxo } from '../core/backend';
 import { NETWORKS, type Network, type NetworkId } from '../core/networks';
@@ -15,7 +15,7 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
       body: init?.body ? JSON.stringify(init.body) : undefined,
     });
   } catch {
-    throw new BackendError('Cannot reach the VoiceCoin gateway.', 'offline');
+    throw new BackendError('Cannot reach the Voicecoin gateway.', 'offline');
   }
   const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   if (!res.ok) throw new BackendError(body.error ?? `HTTP ${res.status}`, String(res.status));

@@ -240,7 +240,7 @@ function ManagePanel({ name }: { name: string }) {
           </div>
           <label className="small muted">Transfer to</label>
           <div className="row">
-            <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="VoiceCoin address" data-testid="transfer-input" />
+            <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="Voicecoin address" data-testid="transfer-input" />
             <button className="btn danger" disabled={!to || !w.net || !isValidAddress(to, w.net)} onClick={() => prepare('Transfer', (f) => wallet.draftTransfer(name, to, f))}><Send size={16} /> Transfer</button>
           </div>
         </div>

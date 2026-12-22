@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "voicecoin.org: VoiceCoin names, VoiceID, self-custodial wallet and explorer",
+  "description": "voicecoin.org: Voicecoin names, VoiceID, self-custodial wallet and explorer",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

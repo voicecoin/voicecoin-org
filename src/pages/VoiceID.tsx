@@ -8,7 +8,7 @@ import { Alert, Mono, NameText, Spinner } from '../components/ui'
 interface Resolved { [k: string]: unknown }
 
 // Reads the node's voice_resolve: name -> vi:<hash> -> template, with the attribution the
-// node computes against the name's current holder. VoiceCoin records; it does not certify.
+// node computes against the name's current holder. Voicecoin records; it does not certify.
 export function VoiceIDPage() {
   const { domain = '' } = useParams()
   const navigate = useNavigate()
@@ -41,7 +41,7 @@ export function VoiceIDPage() {
                 <div className="line" key={k}><span className="k">{k}</span>{typeof v === 'string' && v.length > 40 ? <Mono value={v} n={12} /> : <span className="mono small">{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>}</div>
               ))}
             </div>
-            <p className="faint small" style={{ marginTop: 16 }}>VoiceCoin does not judge whose voice this is. A signature only shows that the current holder of the name published it.</p>
+            <p className="faint small" style={{ marginTop: 16 }}>Voicecoin does not judge whose voice this is. A signature only shows that the current holder of the name published it.</p>
           </div>
         )}
       </div>

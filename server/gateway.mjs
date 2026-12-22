@@ -1,4 +1,4 @@
-// VoiceCoin gateway: a read-only JSON API over a voicecoind node for voicecoin.org.
+// Voicecoin gateway: a read-only JSON API over a voicecoind node for voicecoin.org.
 //
 // It serves the wallet's Backend contract (voicecoin-wallet docs/BACKEND.md) plus the
 // read calls the site needs (names, VoiceID, explorer). The node's RPC is never exposed:

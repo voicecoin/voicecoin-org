@@ -103,7 +103,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const create = useCallback(async (mnemonic: string, passphrase: string) => {
-    if (!backend) throw new Error('Not connected to the VoiceCoin network yet.')
+    if (!backend) throw new Error('Not connected to the Voicecoin network yet.')
     Account.fromMnemonic(mnemonic, backend.network) // validates the phrase
     const v = await createVault<VaultData>({ mnemonic, pending: [] }, passphrase)
     localStorage.setItem(storeKey(backend.network), JSON.stringify(v.file))
@@ -111,7 +111,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [backend, open])
 
   const unlock = useCallback(async (passphrase: string) => {
-    if (!backend) throw new Error('Not connected to the VoiceCoin network yet.')
+    if (!backend) throw new Error('Not connected to the Voicecoin network yet.')
     const raw = localStorage.getItem(storeKey(backend.network))
     if (!raw) throw new Error('No wallet on this device.')
     const v = await openVault<VaultData>(parseVaultFile(raw) as VaultFile, passphrase)
