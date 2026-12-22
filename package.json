@@ -1,0 +1,21 @@
+{
+  "name": "voicecoin-website",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "www.voicecoin.com: static bilingual site for VoiceCoin",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "test": "npm run build && node scripts/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
