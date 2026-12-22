@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN" class="l-zh">
+<head>
+<!--#head-->
+<title>文档 · Docs · VoiceCoin</title>
+<meta name="description" content="VoiceCoin supply schedule, .voice name renewal, and what the chain does and does not guarantee." />
+<link rel="canonical" href="https://www.voicecoin.com/docs.html" />
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body data-page="docs">
+<!--#header-->
+<main>
+  <h1><span class="zh">文档</span><span class="en">Docs</span></h1>
+  <p class="note">
+    <span class="zh">以下参数是主网发布前的草案，以节点源码为准。</span>
+    <span class="en">These parameters are drafts until mainnet launch. The node source code is the final word.</span>
+  </p>
+
+  <section id="chain">
+    <h2><span class="zh">VoiceCoin 是什么</span><span class="en">What VoiceCoin is</span></h2>
+    <ul>
+      <li><span class="zh">一条名字链，基于 Namecoin Core（C++）。</span><span class="en">A name chain based on Namecoin Core (C++).</span></li>
+      <li><span class="zh">RandomX 工作量证明：普通 CPU 就能挖矿。</span><span class="en">RandomX proof of work: an ordinary CPU can mine.</span></li>
+      <li><span class="zh"><code>.voice</code> 名字和一级子域名（如 <code>www.alice.voice</code>）。</span><span class="en"><code>.voice</code> names and one level of subdomains (such as <code>www.alice.voice</code>).</span></li>
+      <li><span class="zh">声纹铭文 <code>vi:&lt;sha256&gt;</code>：保存声纹模板（不是录音），键是内容的哈希。</span><span class="en">Voiceprint inscriptions <code>vi:&lt;sha256&gt;</code>: they hold a voiceprint template (not audio), keyed by the hash of the content.</span></li>
+    </ul>
+  </section>
+
+  <section id="supply">
+    <h2><span class="zh">发行计划</span><span class="en">Supply schedule</span></h2>
+    <p>
+      <span class="zh">总量 210 亿，永不增发。首个周期每块奖励 50,000，每 210,000 个区块减半。</span>
+      <span class="en">21 billion in total, never more. The first era pays 50,000 per block, halving every 210,000 blocks.</span>
+    </p>
+    <div class="table-wrap">
+<!--#supply-table-->
+    </div>
+  </section>
+
+  <section id="names">
+    <h2><span class="zh">名字与续期</span><span class="en">Names and renewal</span></h2>
+    <ul>
+      <li><span class="zh">名字有效期 52,560 个区块，约一年（按 10 分钟出块）。</span><span class="en">A name is valid for 52,560 blocks, about one year at 10 minutes per block.</span></li>
+      <li><span class="zh">只有持有者能续期。不续，名字到期后交还给所有人，任何人都可以重新注册。</span><span class="en">Only the holder can renew it. If it lapses, it returns to everyone and anyone can register it again.</span></li>
+      <li><span class="zh"><code>vi:</code> 铭文名字也一样要续期。但第一次铭刻它的交易永远留在区块历史中。</span><span class="en"><code>vi:</code> inscription names are renewed the same way. The transaction that first inscribed it stays in block history forever.</span></li>
+      <li><span class="zh">钱包应同时续期 <code>.voice</code> 名字和它指向的 <code>vi:</code> 名字。</span><span class="en">A wallet should renew the <code>.voice</code> name and the <code>vi:</code> name it points to together.</span></li>
+      <li><span class="zh">名字字符：<code>a-z</code>、<code>0-9</code>、<code>-</code>，每段 1 到 63 个字符，不以 <code>-</code> 开头或结尾。</span><span class="en">Name characters: <code>a-z</code>, <code>0-9</code> and <code>-</code>, 1 to 63 per label, not starting or ending with <code>-</code>.</span></li>
+    </ul>
+  </section>
+
+  <section id="guarantees">
+    <h2><span class="zh">保证什么，不保证什么</span><span class="en">What is and is not guaranteed</span></h2>
+    <div class="two-col">
+      <div class="card yes">
+        <h3><span class="zh">链保证</span><span class="en">The chain guarantees</span></h3>
+        <ul>
+          <li><span class="zh">铭文的键等于内容的哈希，内容无法被改动。</span><span class="en">An inscription's key is the hash of its content, so the content cannot be changed.</span></li>
+          <li><span class="zh">写入区块的铭文永久保存，人人可读。</span><span class="en">An inscription in a block is kept forever and anyone can read it.</span></li>
+          <li><span class="zh">一个名字同一时间只有一个持有者，只有持有者能修改或续期。</span><span class="en">A name has one holder at a time, and only the holder can change or renew it.</span></li>
+          <li><span class="zh">发行按上表进行，总量不超过 210 亿。</span><span class="en">Issuance follows the table above and never exceeds 21 billion.</span></li>
+        </ul>
+      </div>
+      <div class="card no">
+        <h3><span class="zh">链不保证</span><span class="en">The chain does not guarantee</span></h3>
+        <ul>
+          <li><span class="zh">声纹属于名字的持有者，或属于任何真实的人。</span><span class="en">That a voiceprint belongs to the name's holder, or to any real person.</span></li>
+          <li><span class="zh">身份认证。VoiceCoin 不认证任何人。用声纹做认证的第三方必须自己做活体检测。</span><span class="en">Authentication. VoiceCoin authenticates no one. A third party that uses a voiceprint to authenticate must do its own liveness checks.</span></li>
+          <li><span class="zh">签名的含义超出“该域名的密钥发布了这条记录”。</span><span class="en">That a signature means more than "this domain's key published this record".</span></li>
+          <li><span class="zh">隐私。铭文公开、永久、无法撤回。任何人都能把一段录音和链上的声纹比对。</span><span class="en">Privacy. Inscriptions are public, permanent and cannot be taken back. Anyone can compare a recording with the voiceprints on chain.</span></li>
+          <li><span class="zh">不续期的名字仍归你。</span><span class="en">That a name you do not renew stays yours.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="node">
+    <h2><span class="zh">运行你自己的节点</span><span class="en">Run your own node</span></h2>
+    <p>
+      <span class="zh">网站和网关只是方便查看。要确认链上的记录，请用你自己的节点查询：</span>
+      <span class="en">This site and any gateway are a convenience. To be sure what the chain records, ask your own node:</span>
+    </p>
+<pre><code>voicecoind -daemon
+voicecoin-cli name_show "dns:alice.voice"
+voicecoin-cli name_show "vi:&lt;sha256&gt;"</code></pre>
+    <p class="note">
+      <span class="zh">源码开源，人人可以编译和检验。</span>
+      <span class="en">The source is open; anyone can build and check it.</span>
+    </p>
+  </section>
+</main>
+<!--#footer-->
+</body>
+</html>
