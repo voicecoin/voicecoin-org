@@ -6,7 +6,7 @@ export function Download() {
     <div className="page container" style={{ maxWidth: 860 }}>
       <div className="page-head"><div><h1>Run your own node</h1><p>Code over promises: trust the node you run yourself.</p></div></div>
       <div className="panel">
-        <h3><Monitor size={16} /> VoiceCoin Core</h3>
+        <h3><Monitor size={16} /> Voicecoin Core</h3>
         <p className="hint">The full node and desktop wallet. It checks every rule itself and resolves names and voiceprints locally (name_show, voice_resolve).</p>
         <a className="btn primary" href="https://github.com/voicecoin/voicecoin" target="_blank" rel="noreferrer"><Github size={16} /> Source code</a>
       </div>

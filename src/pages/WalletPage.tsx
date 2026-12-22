@@ -20,7 +20,7 @@ export function WalletPage() {
   useEffect(() => {
     if (w.status === 'unlocked' && next && next.startsWith('/') && !next.startsWith('//')) navigate(next, { replace: true })
   }, [w.status, next, navigate])
-  if (w.status === 'loading') return <div className="page container"><div className="row muted"><Spinner /> Connecting to VoiceCoin…</div></div>
+  if (w.status === 'loading') return <div className="page container"><div className="row muted"><Spinner /> Connecting to Voicecoin…</div></div>
   if (w.status === 'none') return <CreateWallet />
   if (w.status === 'locked') return <UnlockWallet />
   return <WalletHome />
@@ -194,7 +194,7 @@ function SendPanel() {
         </div>
       ) : (
         <div className="stack">
-          <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="VoiceCoin address" data-testid="send-to" />
+          <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="Voicecoin address" data-testid="send-to" />
           <input className="input" value={amt} onChange={(e) => setAmt(e.target.value.trim())} placeholder="Amount in VC" inputMode="decimal" data-testid="send-amount" />
           <button className="btn" disabled={!okTo || !amt || a.busy} data-testid="send-review" onClick={() => a.run(async () => {
             const fee = await wallet.feeRates()

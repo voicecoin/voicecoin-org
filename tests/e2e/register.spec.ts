@@ -14,10 +14,13 @@ test('register a .voice name end to end', async ({ page }) => {
   const label = 'e2e' + Date.now().toString(36)
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('VOICECOIN')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Voicecoin')
   // Getting started: wallet, coins, name, explorer. No ICO or token sale anywhere.
   await expect(page.getByTestId('home-actions').locator('li')).toHaveCount(4)
   await expect(page.getByText(/\bICO\b|token sale|buy tokens|presale/i)).toHaveCount(0)
+  // Brand: "Voicecoin", never "VoiceCoin" (capital C).
+  expect(await page.locator('body').innerText()).not.toMatch(/VoiceCoin|VOICECOIN/)
+  expect(await page.title()).not.toMatch(/VoiceCoin/)
   await page.getByRole('link', { name: 'How to mine' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Mining')
   await page.goBack()

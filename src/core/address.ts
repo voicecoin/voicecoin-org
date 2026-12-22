@@ -42,9 +42,9 @@ export function addressToScript(address: string, net: Network): Uint8Array {
   try {
     raw = b58c.decode(a);
   } catch {
-    throw new AddressError('Not a valid VoiceCoin address.');
+    throw new AddressError('Not a valid Voicecoin address.');
   }
-  if (raw.length !== 21) throw new AddressError('Not a valid VoiceCoin address.');
+  if (raw.length !== 21) throw new AddressError('Not a valid Voicecoin address.');
   if (raw[0] === net.p2pkhVersion) return p2pkhScript(raw.slice(1));
   if (raw[0] === net.p2shVersion) throw new AddressError('P2SH addresses are not supported yet.');
   throw new AddressError('Address is for another network.');

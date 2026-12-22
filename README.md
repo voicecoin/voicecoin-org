@@ -1,8 +1,8 @@
 # voicecoin.org
 
-The VoiceCoin website: search and register `.voice` names, link a voiceprint (VoiceID),
+The Voicecoin website: search and register `.voice` names, link a voiceprint (VoiceID),
 hold VC in a self-custodial wallet, and browse the chain. Modelled on the AGIN Names
-registrar; the chain is VoiceCoin (Namecoin-based, see github.com/voicecoin/voicecoin).
+registrar; the chain is Voicecoin (Namecoin-based, see github.com/voicecoin/voicecoin).
 
 ```
 browser (keys stay here, signs locally)  ->  gateway (server/gateway.mjs, read-only)  ->  voicecoind
