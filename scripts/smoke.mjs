@@ -86,8 +86,7 @@ check('welcome svg has no script', !/<script|\son\w+=|<foreignObject/i.test(html
 
 // 2. Home: the ideal verbatim in both languages, diagram, animation.
 const md = readFileSync(join(root, 'content/VOICECOIN.md'), 'utf8');
-const upstream = resolve(root, '../voicecoin/VOICECOIN.md');
-if (existsSync(upstream)) check('content/VOICECOIN.md matches ../voicecoin/VOICECOIN.md', readFileSync(upstream, 'utf8') === md);
+// content/VOICECOIN.md is now the only copy of the ideal (it was removed from the node repo).
 const home = html('index.html');
 const parts = parseIdeal(md);
 check('ideal has zh and en', parts.map((p) => p.lang).join() === 'zh,en');

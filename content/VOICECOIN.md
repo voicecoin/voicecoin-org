@@ -1,4 +1,4 @@
-# VoiceCoin 要义
+# Voicecoin 要义
 
 **你的声音，值得永久珍藏。**
 
@@ -12,7 +12,7 @@
 
 ---
 
-# The VoiceCoin Ideal
+# The Voicecoin Ideal
 
 **Your voice is worth keeping forever.**
 

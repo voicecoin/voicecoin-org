@@ -1,4 +1,4 @@
-// The VoiceCoin logo animation: the 35 spinner frames from voicecoin-qt
+// The Voicecoin logo animation: the 35 spinner frames from voicecoin-qt
 // (src/qt/res/movies/spinner-000..034.png), played in order on an <img>.
 export const FRAME_COUNT = 35;
 export const FRAME_MS = 40;

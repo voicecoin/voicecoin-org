@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "www.voiceweb.org: static bilingual site for VoiceCoin",
+  "description": "www.voiceweb.org: static bilingual site for Voicecoin",
   "scripts": {
     "dev": "vite --port 5173",
     "build": "tsc --noEmit && vite build",
