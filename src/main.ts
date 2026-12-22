@@ -1,3 +1,7 @@
+import '@fontsource/cabin/latin-400.css';
+import '@fontsource/cabin/latin-500.css';
+import '@fontsource/cabin/latin-700.css';
+import '@fontsource/montserrat/latin-500.css';
 import './styles.css';
 import { currentLang, setLang } from './i18n.ts';
 import { startSpinner } from './spinner.ts';

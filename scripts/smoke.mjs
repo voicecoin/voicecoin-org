@@ -1,6 +1,6 @@
 // Smoke test: run after `vite build`. Checks the built pages and the resolver
 // (against the mock and a fake gateway). Exit code 1 on any failure.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHttpResolver, createMockResolver, isVoiceIdRecord, normalizeVoiceName } from '../src/resolver.ts';
@@ -51,6 +51,7 @@ for (const p of PAGES) {
 
 // 1b. Domain: www.voiceweb.org everywhere, the old domain nowhere.
 const SITE = 'https://www.voiceweb.org';
+const home0 = html('index.html');
 const URLS = { 'index.html': '/', 'voiceid.html': '/voiceid.html', 'download.html': '/download.html', 'docs.html': '/docs.html' };
 for (const [p, path] of Object.entries(URLS)) {
   const h = html(p);
@@ -63,6 +64,25 @@ check('robots points to sitemap', html('robots.txt').includes(`Sitemap: ${SITE}/
 check('package.json names the domain', readFileSync(join(root, 'package.json'), 'utf8').includes('www.voiceweb.org'));
 for (const f of [...PAGES, 'sitemap.xml', 'robots.txt']) check(`${f} has no voicecoin.com`, !html(f).includes('voicecoin.com'));
 check('README has no voicecoin.com', !readFileSync(join(root, 'README.md'), 'utf8').includes('voicecoin.com'));
+
+// 1c. Look of the original www.voiceweb.org, rebuilt without third-party code.
+const css = readdirSync(join(dist, 'assets')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(dist, 'assets', f), 'utf8')).join('\n');
+for (const c of ['#5b32b4', '#7873ed', '#a865e1', '#fb397d', '#cec1f4', '#726a84', '#4a7aec']) check(`css palette ${c}`, css.toLowerCase().includes(c));
+check('css Cabin + YaHei fallback', css.includes('Cabin') && css.includes('Microsoft YaHei'));
+check('fonts are local woff2', readdirSync(join(dist, 'assets')).some((f) => /^cabin-latin-400-normal.*\.woff2$/.test(f)) && !/fonts\.googleapis|fonts\.gstatic/.test(css));
+for (const p of PAGES) {
+  const h = html(p);
+  check(`${p} no third-party scripts`, ![...h.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].some(([, u]) => !u.startsWith('/')));
+  check(`${p} no external stylesheets`, ![...h.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].some(([, u]) => !u.startsWith('/')));
+  for (const bad of ['googletagmanager', 'UA-121941285', 'jquery', 'bootstrap', 'cdn.jsdelivr', 'vue.js', 'fontawesome']) check(`${p} has no ${bad}`, !h.toLowerCase().includes(bad.toLowerCase()));
+  check(`${p} header logo`, h.includes('src="/img/voicecoin-logo.png"'));
+  check(`${p} footer icons + menu`, h.includes('class="footer-social"') && h.includes('class="footer-menu"'));
+}
+check('home hero illustration', home0.includes('class="hero"') && home0.includes('src="/img/welcome-img-2.svg"'));
+check('home video streams from the live site', home0.includes('src="https://www.voiceweb.org/video/video-1.mp4"') && home0.includes('preload="none"'));
+check('video not copied into the repo', !existsSync(join(dist, 'video')) && !existsSync(join(root, 'public/video')));
+check('legacy brand assets', ['img/voicecoin-logo.png', 'img/welcome-img-2.svg'].every((f) => existsSync(join(dist, f))));
+check('welcome svg has no script', !/<script|\son\w+=|<foreignObject/i.test(html('img/welcome-img-2.svg')));
 
 // 2. Home: the ideal verbatim in both languages, diagram, animation.
 const md = readFileSync(join(root, 'content/VOICECOIN.md'), 'utf8');

@@ -10,22 +10,32 @@
 </head>
 <body data-page="home">
 <!--#header-->
-<main>
-  <section class="hero">
-    <img class="splash" src="/img/splash.png" width="749" height="480" alt="VoiceCoin" />
-    <p class="tagline"><span class="zh">铭记声音，不认证任何人。</span><span class="en">We record voices. We certify no one.</span></p>
-    <p class="sub"><span class="zh"><code>.voice</code> 名字 · 永久声纹铭文 · CPU 挖矿 · 总量 210 亿</span><span class="en"><code>.voice</code> names · permanent voiceprint inscriptions · CPU mining · 21 billion total</span></p>
-    <div class="anim" aria-hidden="true">
-      <img data-spinner src="/img/spinner/spinner-000.png" width="32" height="32" alt="" />
-      <span class="zh">解析中：alice.voice</span><span class="en">resolving alice.voice</span>
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-text">
+      <h1>VoiceCoin</h1>
+      <p class="tagline"><span class="zh">铭记声音，不认证任何人。</span><span class="en">We record voices. We certify no one.</span></p>
+      <p class="sub"><span class="zh"><code>.voice</code> 名字 · 永久声纹铭文 · CPU 挖矿 · 总量 210 亿</span><span class="en"><code>.voice</code> names · permanent voiceprint inscriptions · CPU mining · 21 billion total</span></p>
+      <p class="hero-actions">
+        <a class="btn btn-light" href="/voiceid.html"><span class="zh">查询 VoiceID</span><span class="en">Look up a VoiceID</span></a>
+        <a class="btn btn-ghost" href="/download.html"><span class="zh">下载</span><span class="en">Download</span></a>
+      </p>
+      <div class="anim" aria-hidden="true">
+        <img data-spinner src="/img/spinner/spinner-000.png" width="32" height="32" alt="" />
+        <span class="zh">解析中：alice.voice</span><span class="en">resolving alice.voice</span>
+      </div>
     </div>
-  </section>
-
-  <section id="ideal" aria-label="VoiceCoin ideal">
+    <div class="hero-thumb">
+      <img src="/img/welcome-img-2.svg" width="418" height="416" alt="" />
+    </div>
+  </div>
+</section>
+<main>
+  <section id="ideal" class="ideal-block" aria-label="VoiceCoin ideal">
 <!--#ideal-->
   </section>
 
-  <section id="how">
+  <section id="how" class="center">
     <h2><span class="zh">怎么运作</span><span class="en">How it works</span></h2>
     <div class="flow" role="img" aria-label="alice.voice points to vi:sha256, which holds the voiceprint">
       <div class="node">
@@ -54,6 +64,14 @@
     <p><a class="btn" href="/voiceid.html"><span class="zh">查询一个 VoiceID</span><span class="en">Look up a VoiceID</span></a></p>
   </section>
 </main>
+<section class="video-section" id="video">
+  <div class="wrap">
+    <video controls preload="none" playsinline poster="/img/splash.png" width="1070" height="602" src="https://www.voiceweb.org/video/video-1.mp4">
+      <a href="https://www.voiceweb.org/video/video-1.mp4">video-1.mp4</a>
+    </video>
+    <p class="note"><span class="zh">VoiceWeb 原站视频（2018）。</span><span class="en">The original VoiceWeb video (2018).</span></p>
+  </div>
+</section>
 <!--#footer-->
 </body>
 </html>

@@ -92,3 +92,17 @@ permanent. `scripts/smoke.mjs` checks the built pages for these.
 `public/img/` is copied unchanged from branch `legacy-v0.10.4` of `../voicecoin`: `voicecoin.png`
 (also `public/favicon.png`), `splash.png`, `about.png`, explorer `logo.png`, and
 `spinner/spinner-000..034.png` (the 35-frame logo animation, played by `src/spinner.ts`).
+
+## Look
+
+The style follows the original www.voiceweb.org VOICECOIN page, rebuilt in `src/styles.css` with no
+Bootstrap, jQuery, Vue, icon fonts or analytics: purple gradient hero (`#5b32b4`, `#9b69e4`, `#7873ed`,
+`#a865e1`) with the welcome illustration, white sections with a pink (`#fb397d`) line under headings,
+grey text `#726a84`, pill buttons with one square corner, centered white footer (icons, menu, hover
+`#4a7aec`). Fonts are Cabin (400/500/700) and Montserrat 500, latin subsets bundled from
+`@fontsource/*` (OFL), with PingFang SC / Microsoft YaHei for Chinese. No request leaves the site
+except the home video, which streams from `https://www.voiceweb.org/video/video-1.mp4`
+(`preload="none"`, 9 MB, not in the repo): keep that file on the host when this site is deployed.
+
+From the original site: `public/img/voicecoin-logo.png` (header logo, white) and
+`public/img/welcome-img-2.svg` (hero illustration; checked to contain no script).
