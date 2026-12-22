@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Download, Droplets, KeyRound, Lock, Pickaxe, Send, Unlock } from 'lucide-react'
 import { newMnemonic, isValidMnemonic } from '../core/keys'
 import { parseAmount } from '../core/amount'
@@ -13,6 +13,13 @@ import { Alert, Mono, NameText, Spinner, VC, short, useAction } from '../compone
 
 export function WalletPage() {
   const w = useWallet()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const next = params.get('next')
+  // Key path: an unlock started from a name page goes back to that page.
+  useEffect(() => {
+    if (w.status === 'unlocked' && next && next.startsWith('/') && !next.startsWith('//')) navigate(next, { replace: true })
+  }, [w.status, next, navigate])
   if (w.status === 'loading') return <div className="page container"><div className="row muted"><Spinner /> Connecting to VoiceCoin…</div></div>
   if (w.status === 'none') return <CreateWallet />
   if (w.status === 'locked') return <UnlockWallet />
@@ -129,6 +136,7 @@ function WalletHome() {
             )}
             {a.error && <Alert>{a.error}</Alert>}
           </div>
+          <NextStep />
           <SendPanel />
         </div>
         <div>
@@ -198,4 +206,19 @@ function SendPanel() {
       {a.error && <Alert>{a.error}</Alert>}
     </div>
   )
+}
+
+/** What to do next on the key path: get coins, then register a name, then look it up. */
+function NextStep() {
+  const w = useWallet()
+  const wallet = w.wallet!
+  const b = wallet.balance
+  const hasCoins = b.confirmed + b.unconfirmed > 0n
+  const names = wallet.names.filter((n) => n.name.startsWith('dns:'))
+  let body
+  if (!hasCoins && names.length === 0) body = <>Next: get some VC. {w.net?.id === 'regtest' ? 'Use "Get 10 test VC" above, ' : ''}mine with a merged-mining pool (<Link to="/mining">Mining</Link>), or receive VC at the address above.</>
+  else if (names.length === 0 && wallet.pending.length === 0) body = <>Next: register your first name. <Link to="/search" className="pill" style={{ marginLeft: 8 }} data-testid="next-register">Find a .voice name</Link></>
+  else if (names.length) body = <>Your names are on chain. <Link to={`/name/${names[0].name.slice(4)}`}>{names[0].name.slice(4)}</Link> · <Link to="/explorer">Explorer</Link></>
+  else return null
+  return <div className="panel next-step" data-testid="next-step">{body}</div>
 }

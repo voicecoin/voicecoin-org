@@ -72,10 +72,11 @@ export function NamePage() {
 
 function NeedWallet() {
   const w = useWallet()
+  const { name = '' } = useParams()
   return (
     <div className="stack">
       <p className="hint">{w.status === 'locked' ? 'Unlock your wallet to register this name.' : 'You need a wallet to register a name. It is created in this browser.'}</p>
-      <Link to="/wallet" className="btn primary"><WalletIcon size={16} /> {w.status === 'locked' ? 'Unlock wallet' : 'Create wallet'}</Link>
+      <Link to={`/wallet?next=${encodeURIComponent(`/name/${name}`)}`} className="btn primary" data-testid="need-wallet"><WalletIcon size={16} /> {w.status === 'locked' ? 'Unlock wallet' : 'Create wallet'}</Link>
     </div>
   )
 }

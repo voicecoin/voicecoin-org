@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { Github, Monitor } from 'lucide-react'
 
 export function Download() {
@@ -16,6 +17,11 @@ cd voicecoin
 cmake -B build && cmake --build build -j
 ./build/bin/voicecoind -daemon`}</pre>
         <p className="faint small">Signed release binaries will be listed here once they are published.</p>
+      </div>
+      <div className="panel">
+        <h3>No install: the web wallet</h3>
+        <p className="hint">Create a wallet in this browser, receive VC and register .voice names. Keys never leave your device.</p>
+        <Link className="pill" to="/wallet">Open the web wallet</Link>
       </div>
     </div>
   )

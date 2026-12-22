@@ -53,9 +53,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const w = useWallet()
   return (
     <div className="app">
-      <header className="header">
+      <header className="header vc-dark">
         <div className="container">
-          <Link to="/" className="brand"><img src="/brand/light-background.svg" alt="VoiceCoin" height={34} /></Link>
+          <Link to="/" className="brand"><img src="/brand/voicecoin-logo.svg" alt="VoiceCoin" height={34} /></Link>
           <nav className="nav">
             {nav.map(([to, label]) => <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : '')}>{label}</NavLink>)}
           </nav>
@@ -67,11 +67,17 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main>{children}</main>
-      <footer className="footer">
-        <div className="container">
-          <span>VoiceCoin · voicecoin.org{w.net && w.net.id !== 'main' ? ` · ${w.net.label}: coins have no value` : ''}</span>
-          <span><a href="https://github.com/voicecoin" target="_blank" rel="noreferrer">GitHub</a> · Record, never certify. Public means permanent.</span>
+      <footer className="vc-footer">
+        <div className="container vc-foot-cols">
+          <div>
+            <img src="/brand/light-background.svg" alt="VoiceCoin" height={30} />
+            <p>An open-source peer-to-peer coin with .voice names, merge-mined with Namecoin. Record, never certify. Public means permanent.</p>
+          </div>
+          <div><h4>Get started</h4><Link to="/download">Download</Link><Link to="/wallet">Web wallet</Link><Link to="/mining">Mining</Link></div>
+          <div><h4>Names</h4><Link to="/search">Register a name</Link><Link to="/names">My names</Link><Link to="/voiceid">VoiceID lookup</Link></div>
+          <div><h4>Resources</h4><Link to="/explorer">Explorer</Link><a href="https://github.com/voicecoin" target="_blank" rel="noreferrer">GitHub</a></div>
         </div>
+        <div className="container vc-foot-bottom">© {new Date().getFullYear()} VoiceCoin · voicecoin.org{w.net && w.net.id !== 'main' ? ` · ${w.net.label}: coins have no value` : ''}</div>
       </footer>
     </div>
   )

@@ -1,5 +1,6 @@
-// End to end on regtest: create a wallet, fund it, register a .voice name with the
-// two-step commit/reveal, set its payment address, renew it, send VC, lock and unlock.
+// End to end on regtest, along the key path a visitor takes from the home page:
+// web wallet -> get VC -> find a name -> reserve -> 12 blocks -> register -> explorer.
+// Also: unlock from a name page returns to it, renew, My names, send VC.
 import { expect, test, type Page } from '@playwright/test'
 
 const PASS = 'correct horse battery'
@@ -13,26 +14,31 @@ test('register a .voice name end to end', async ({ page }) => {
   const label = 'e2e' + Date.now().toString(36)
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('VoiceCoin')
-  // Home is only: wallet download, mining, names, explorer. No ICO or token sale.
-  await expect(page.getByTestId('home-actions').locator('.card')).toHaveCount(4)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('VOICECOIN')
+  // Getting started: wallet, coins, name, explorer. No ICO or token sale anywhere.
+  await expect(page.getByTestId('home-actions').locator('li')).toHaveCount(4)
   await expect(page.getByText(/\bICO\b|token sale|buy tokens|presale/i)).toHaveCount(0)
-  await page.getByRole('link', { name: /How to mine/ }).click()
+  await page.getByRole('link', { name: 'How to mine' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Mining')
+  await page.goBack()
 
-  // Wallet
-  await page.goto('/wallet')
+  // 01 Get a wallet (from the home page)
+  await page.getByRole('link', { name: 'Web wallet' }).first().click()
   await expect(page.getByTestId('words').locator('.word')).toHaveCount(24)
   await page.getByTestId('saved').check()
   await page.getByTestId('pass').fill(PASS)
   await page.getByTestId('pass2').fill(PASS)
   await page.getByTestId('create').click()
   await expect(page.getByTestId('balance')).toHaveText('0 VC')
+  await expect(page.getByTestId('next-step')).toContainText('get some VC')
+  // 02 Get some VC
   await page.getByTestId('faucet').click()
   await expect(page.getByTestId('balance')).toHaveText('10 VC')
 
-  // Search
-  await go(page, `/search?q=${label}`)
+  // 03 Register a name: the wallet points to the next step
+  await page.getByTestId('next-register').click()
+  await page.getByLabel('Name', { exact: true }).fill(label)
+  await page.getByRole('button', { name: 'Search' }).last().click()
   await expect(page.getByTestId('availability')).toHaveText('Available')
   await page.getByTestId('search-result').click()
 
@@ -44,16 +50,18 @@ test('register a .voice name end to end', async ({ page }) => {
   await mine(page, 1)
   await expect(page.getByTestId('reveal-wait')).toContainText('more block')
 
-  // Lock and unlock in the middle: the salt must survive (encrypted vault).
+  // Lock in the middle, then unlock from the name page: the salt must survive (encrypted
+  // vault) and the unlock must come back to the name.
   await go(page, '/wallet')
   await page.getByTestId('lock').click()
-  await page.getByTestId('unlock-pass').fill(PASS)
-  await page.getByTestId('unlock').click()
-  await expect(page.getByTestId('balance')).toBeVisible()
-
-  // Step 2: reveal after 12 blocks
   await mine(page, 12)
   await go(page, `/name/${label}.voice`)
+  await page.getByTestId('need-wallet').click()
+  await page.getByTestId('unlock-pass').fill(PASS)
+  await page.getByTestId('unlock').click()
+  await expect(page).toHaveURL(new RegExp(`/name/${label}\\.voice$`))
+
+  // Step 2: reveal after 12 blocks
   await page.getByTestId('reveal').click()
   await page.getByTestId('confirm').click()
   await expect(page.getByTestId('name-status')).toHaveText('Registering')
@@ -73,8 +81,11 @@ test('register a .voice name end to end', async ({ page }) => {
   // The name is in "My names" and the explorer
   await go(page, '/names')
   await expect(page.getByTestId('my-names')).toContainText(`${label}.voice`)
+  // 04 See it on the chain
   await go(page, '/explorer')
   await expect(page.getByTestId('recent-names')).toContainText(`${label}.voice`)
+  await page.getByTestId('recent-names').getByText(label).click()
+  await expect(page.getByTestId('name-status')).toHaveText('Registered')
 
   // Send VC to the name's payment address (our own) and see it in activity
   await go(page, '/wallet')
