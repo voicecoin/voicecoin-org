@@ -1,6 +1,6 @@
 # voicecoin-website
 
-Static, bilingual (zh/en) site for www.voicecoin.com. Vite + TypeScript, no framework.
+Static, bilingual (zh/en) site for www.voiceweb.org. Vite + TypeScript, no framework.
 Part of VoiceCoin. The ideal on the home page is rendered verbatim from `content/VOICECOIN.md`
 (a copy of `../voicecoin/VOICECOIN.md`; the smoke test fails if the two drift).
 

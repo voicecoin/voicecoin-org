@@ -49,6 +49,21 @@ for (const p of PAGES) {
   check(`${p} never says "prove"`, !/\bprov(e|es|en|ing)\b|证明/i.test(tx.replaceAll("工作量证明", "")));
 }
 
+// 1b. Domain: www.voiceweb.org everywhere, the old domain nowhere.
+const SITE = 'https://www.voiceweb.org';
+const URLS = { 'index.html': '/', 'voiceid.html': '/voiceid.html', 'download.html': '/download.html', 'docs.html': '/docs.html' };
+for (const [p, path] of Object.entries(URLS)) {
+  const h = html(p);
+  check(`${p} canonical ${SITE}${path}`, h.includes(`<link rel="canonical" href="${SITE}${path}" />`));
+  check(`${p} og:url`, h.includes(`<meta property="og:url" content="${SITE}${path}" />`));
+}
+const sitemap = html('sitemap.xml');
+for (const path of Object.values(URLS)) check(`sitemap has ${path}`, sitemap.includes(`<loc>${SITE}${path}</loc>`));
+check('robots points to sitemap', html('robots.txt').includes(`Sitemap: ${SITE}/sitemap.xml`));
+check('package.json names the domain', readFileSync(join(root, 'package.json'), 'utf8').includes('www.voiceweb.org'));
+for (const f of [...PAGES, 'sitemap.xml', 'robots.txt']) check(`${f} has no voicecoin.com`, !html(f).includes('voicecoin.com'));
+check('README has no voicecoin.com', !readFileSync(join(root, 'README.md'), 'utf8').includes('voicecoin.com'));
+
 // 2. Home: the ideal verbatim in both languages, diagram, animation.
 const md = readFileSync(join(root, 'content/VOICECOIN.md'), 'utf8');
 const upstream = resolve(root, '../voicecoin/VOICECOIN.md');

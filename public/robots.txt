@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://www.voicecoin.com/sitemap.xml
+Sitemap: https://www.voiceweb.org/sitemap.xml
