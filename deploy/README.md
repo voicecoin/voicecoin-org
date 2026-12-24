@@ -1,7 +1,7 @@
 # Running the public gateway (api.voicecoin.org)
 
 ```
- browser --> www.voicecoin.org (Vercel) --/api/* rewrite--> api.voicecoin.org (Caddy, TLS) --> 127.0.0.1:8787 gateway --> voicecoind RPC (localhost only)
+ browser (page from www.voicecoin.org, Vercel) --fetch, CORS--> api.voicecoin.org (Caddy, TLS) --> 127.0.0.1:8787 gateway --> voicecoind RPC (localhost only)
 ```
 
 Ops (Satoshi) provides the host and the node; this guide is the rest.
@@ -18,7 +18,16 @@ Ops (Satoshi) provides the host and the node; this guide is the rest.
      reverse_proxy 127.0.0.1:8787
    }
    ```
-   Caddy sets `X-Forwarded-For`; that is why `VC_TRUST_PROXY=1`. Without a proxy, leave it unset.
+   Caddy (default config) drops any incoming `X-Forwarded-For` and sets it to the peer it saw; that is why
+   `VC_TRUST_PROXY=1` (= one trusted hop). The gateway reads XFF only when the TCP peer is loopback, and takes
+   the entry `VC_TRUST_PROXY` places from the right, never the client-supplied left end. Without a proxy, leave it unset.
+
+   Why the browser calls api.voicecoin.org directly (no Vercel `/api` rewrite): through a rewrite every request
+   reaches Caddy from a Vercel edge IP, so all site users would share a few rate-limit buckets and one abuser
+   could 429 the whole site. Vercel's egress ranges are not a fixed list we can put in `trusted_proxies`, and a
+   forwarded client-IP header from Vercel cannot be told apart from one a client sends straight to the API.
+   Direct access gives Caddy the real client IP; the CORS allow-list (`VC_ALLOWED_ORIGINS`) admits the site.
+   The site is built with `VITE_VC_GATEWAY=https://api.voicecoin.org` (vercel.json `buildCommand`).
 6. DNS: `api.voicecoin.org` A/AAAA -> host.
 7. Check: `curl https://api.voicecoin.org/healthz` -> `{"ok":true,"height":N,"synced":true}`; then www.voicecoin.org stops showing Offline.
 
@@ -27,7 +36,7 @@ Guards (server/guards.mjs, tests in tests/unit/gateway-guards.test.ts):
 | Guard          | Setting                     | Default                     |
 |----------------|-----------------------------|-----------------------------|
 | CORS           | VC_ALLOWED_ORIGINS          | empty = no cross-origin     |
-| Rate limit     | VC_RATE_LIMIT (req/min/IP)  | 120                         |
+| Rate limit     | VC_RATE_LIMIT (req/min/IP)  | 120 (IPv6 per /64, 100k keys max) |
 | Body limit     | /api/broadcast / other POST | 400 kB / 16 kB              |
 | Regtest routes | VC_ENABLE_REGTEST=1         | off                         |
 | Health         | GET /healthz                | 200 ready / 503 not ready   |
