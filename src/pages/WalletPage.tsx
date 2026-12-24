@@ -126,7 +126,7 @@ function WalletHome() {
               <p className="hint" data-testid="balance-needs-node">{NEEDS_NODE} <Link to="/node">Connect your node</Link> or use Voicecoin Qt.</p>
             ) : (<>
               <div style={{ fontSize: 34, fontWeight: 800 }} data-testid="balance">{VC(b.confirmed)}</div>
-              <div className="small muted">{b.unconfirmed ? `+ ${VC(b.unconfirmed)} unconfirmed · ` : ''}{VC(b.lockedInNames)} locked in names</div>
+              <div className="small muted">{b.unconfirmed ? `+ ${VC(b.unconfirmed)} unconfirmed · ` : ''}<span data-testid="locked">{VC(b.lockedInNames)}</span> locked in names</div>
             </>)}
             <div className="line" style={{ marginTop: 18 }}><span className="k">Receive</span><span data-testid="receive-address"><Mono value={key.address} /></span></div>
             {regtest && (
@@ -150,7 +150,7 @@ function WalletHome() {
           <SignPanel />
         </div>
         <div>
-          <div className="panel">
+          <div className="panel" data-testid="wallet-names">
             <h3>Names</h3>
             {offline ? <p className="hint">Your names are read from the chain: connect a node to see them.</p> : wallet.names.length === 0 && wallet.pending.length === 0 ? <p className="hint">No names yet. <Link to="/search">Find one</Link>.</p> : (
               <div className="stack" style={{ marginTop: 12 }}>
