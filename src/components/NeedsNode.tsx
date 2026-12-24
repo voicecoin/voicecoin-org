@@ -11,6 +11,7 @@ import { Spinner } from './ui'
 export const NO_NODE_TITLE = 'This part needs a Voicecoin node'
 export const NO_NODE_TEXT =
   'Name search, balances, name registration and the explorer read the Voicecoin chain, and this website does not run a node for you. ' +
+  'Your wallet keys, addresses and message signing work without one. ' +
   'Use the desktop wallet (Voicecoin Qt), or point this page to your own local gateway.'
 
 export function GatewaySetting() {
