@@ -4,18 +4,59 @@ import { BackendError, type Backend, type ChainTip, type HistoryEntry, type Name
 import { NETWORKS, type Network, type NetworkId } from '../core/networks';
 import { bytesToHex, hexToBytes } from '../core/bytes';
 
-export const GATEWAY = (import.meta.env?.VITE_VC_GATEWAY as string | undefined)?.replace(/\/$/, '') ?? '';
+// There is no public Voicecoin API. Chain features talk to a gateway the user runs next to
+// their own node (server/gateway.mjs), chosen on the /node page and kept in localStorage.
+// Dev/preview servers proxy /api to a local gateway, so there the base is '' (same origin).
+// A production build ships with no endpoint at all unless VITE_VC_GATEWAY is set by whoever builds it.
+export const GATEWAY_KEY = 'voicecoin-gateway/v1';
+export const EXAMPLE_GATEWAY = 'http://127.0.0.1:8787';
+
+/** A gateway base URL the user typed -> normalised origin (+ path), or null when not http(s). */
+export function normalizeGateway(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return null;
+  let u: URL;
+  try { u = new URL(v); } catch { return null; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  if (u.username || u.password || u.search || u.hash) return null;
+  return (u.origin + u.pathname).replace(/\/+$/, '');
+}
+
+function stored(): string | null {
+  try { return globalThis.localStorage?.getItem(GATEWAY_KEY) ?? null; } catch { return null; }
+}
+
+/** Base URL of the gateway in use: saved setting, else '' in dev, else the build-time value, else null (none). */
+export function gatewayUrl(): string | null {
+  const saved = stored();
+  if (saved) return saved;
+  const env = import.meta.env as Record<string, unknown> | undefined;
+  if (env?.DEV) return '';
+  const built = (env?.VITE_VC_GATEWAY as string | undefined)?.replace(/\/$/, '');
+  return built || null;
+}
+
+/** Save (or with null, clear) the user's gateway. Throws on an invalid URL. */
+export function saveGateway(raw: string | null): string | null {
+  if (raw === null || !raw.trim()) { globalThis.localStorage?.removeItem(GATEWAY_KEY); return null; }
+  const v = normalizeGateway(raw);
+  if (!v) throw new Error('Enter an http:// or https:// address, e.g. ' + EXAMPLE_GATEWAY);
+  globalThis.localStorage?.setItem(GATEWAY_KEY, v);
+  return v;
+}
 
 export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const base = gatewayUrl();
+  if (base === null) throw new BackendError('No Voicecoin node is set up for this page.', 'no-node');
   let res: Response;
   try {
-    res = await fetch(`${GATEWAY}/api${path}`, {
+    res = await fetch(`${base}/api${path}`, {
       method: init?.method ?? 'GET',
       headers: init?.body ? { 'content-type': 'application/json' } : undefined,
       body: init?.body ? JSON.stringify(init.body) : undefined,
     });
   } catch {
-    throw new BackendError('Cannot reach the Voicecoin gateway.', 'offline');
+    throw new BackendError('Cannot reach your Voicecoin node gateway.', 'unreachable');
   }
   const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   if (!res.ok) throw new BackendError(body.error ?? `HTTP ${res.status}`, String(res.status));

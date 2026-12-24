@@ -133,3 +133,34 @@ describe('reorg safety', () => {
     expect(idx.byAddr.keys(P2PKH).size).toBe(0)
   })
 })
+
+describe('rollback only on a real out-of-range height', () => {
+  // @ts-expect-error plain ESM module without types
+  const load = () => import('../../server/chainindex.mjs')
+  const outOfRange = () => Object.assign(new Error('Block height out of range'), { rpcCode: -8 })
+  const blip = () => Object.assign(new Error('node unreachable: ECONNRESET'), { name: 'NodeUnavailable' })
+
+  it('heightLookup maps only the -8 "out of range" error to null', async () => {
+    const { heightLookup } = await load()
+    expect(await heightLookup(async () => { throw outOfRange() })(5)).toBeNull()
+    await expect(heightLookup(async () => { throw blip() })(5)).rejects.toThrow(/ECONNRESET/)
+    await expect(heightLookup(async () => { throw Object.assign(new Error('other'), { rpcCode: -8 }) })(5)).rejects.toThrow('other')
+    expect(await heightLookup(async (h: number) => 'h' + h)(5)).toBe('h5')
+  })
+
+  it('an RPC blip during the rewind rolls nothing back; the next poll with a working node catches up', async () => {
+    const { heightLookup } = await load()
+    const idx = createIndex()
+    applyBlock(idx, { time: 1, tx: [cb(A)] }, 0, 'h0')
+    for (let h = 1; h <= 10; h++) applyBlock(idx, { time: h, previousblockhash: idx.hashes[h - 1], tx: [] }, h, 'h' + h)
+    const before = snapshot(idx)
+    // Was: .catch(() => null) -> every height looked "gone" -> 288-block rewind and full resync.
+    await expect(rewindToCommonAncestor(idx, heightLookup(async () => { throw blip() }))).rejects.toThrow()
+    expect(snapshot(idx)).toBe(before)
+    expect(idx.height).toBe(10)
+    // Node back, tip shorter by one (real out of range at 10): exactly one block undone.
+    const node = (h: number) => { if (h >= 10) throw outOfRange(); return 'h' + h }
+    expect(await rewindToCommonAncestor(idx, heightLookup(async (h: number) => node(h)))).toBe(1)
+    expect(idx.height).toBe(9)
+  })
+})

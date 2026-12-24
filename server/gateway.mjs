@@ -18,14 +18,14 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { parseOrigins, corsHeaders, createRateLimiter, clientIp, rateKey, bodyLimit, regtestAllowed, preflight, createTtlCache, NodeUnavailable, errorResponse } from './guards.mjs';
 import { createScriptIndex, SCRIPT_HEX_MAX, blocksLimit, latestBlocks } from './scriptindex.mjs';
-import { toBase, createIndex, applyBlock, rewindToCommonAncestor, ParentMismatch, outputEntry, addHistory } from './chainindex.mjs';
+import { toBase, createIndex, applyBlock, rewindToCommonAncestor, ParentMismatch, heightLookup, outputEntry, addHistory } from './chainindex.mjs';
 
 const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:18643';
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
 const POLL_MS = Number(process.env.POLL_MS || 1500);
 const COIN = 100_000_000n;
-// Public-deployment guards (deploy/README.md).
+// Guards (deploy/README.md).
 const ALLOWED_ORIGINS = parseOrigins(process.env.VC_ALLOWED_ORIGINS || '');
 // Number of trusted proxy hops in front of the gateway (Caddy = 1). Unset/0 = ignore X-Forwarded-For.
 const TRUST_HOPS = Number(process.env.VC_TRUST_PROXY || 0);
@@ -62,7 +62,8 @@ const idx = createIndex();
 
 async function syncBlocks() {
   const tip = await rpc('getblockcount');
-  const hashAt = async (h) => (h <= tip ? rpc('getblockhash', [h]) : null);
+  const lookup = heightLookup((h) => rpc('getblockhash', [h]));
+  const hashAt = async (h) => (h <= tip ? lookup(h) : null);
   // Reorg check: roll our tip back to the last block the node still has at that height.
   const r = await rewindToCommonAncestor(idx, hashAt);
   if (r) console.log(`[gateway] reorg: ${r === 'reset' ? 'undo data exhausted, rebuilding index' : `rolled back ${r} block(s)`}`);
@@ -75,7 +76,9 @@ async function syncBlocks() {
     } catch (e) {
       if (!(e instanceof ParentMismatch)) throw e;
       // The node reorged after our tip check: undo our stale blocks, next poll continues from the fork.
-      const n = await rewindToCommonAncestor(idx, (x) => rpc('getblockhash', [x]).catch(() => null));
+      // Only the node's 'Block height out of range' means the height is gone; any other error
+      // (timeout, restart) propagates and the next poll retries, nothing is rolled back for it.
+      const n = await rewindToCommonAncestor(idx, heightLookup((x) => rpc('getblockhash', [x])));
       console.log(`[gateway] reorg during sync at ${h}: ${n === 'reset' ? 'rebuilding index' : `rolled back ${n} block(s)`}`);
       return;
     }
@@ -259,7 +262,10 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') {
     const cors = corsHeaders(req.headers.origin, ALLOWED_ORIGINS);
-    res.writeHead(cors['access-control-allow-origin'] ? 204 : 403, { ...cors, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' });
+    // A page from https://www.voicecoin.org calling this gateway on 127.0.0.1 is a private-network request;
+    // Chromium asks for this header in the preflight.
+    const pna = cors['access-control-allow-origin'] && req.headers['access-control-request-private-network'] === 'true' ? { 'access-control-allow-private-network': 'true' } : {};
+    res.writeHead(cors['access-control-allow-origin'] ? 204 : 403, { ...cors, ...pna, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' });
     return res.end();
   }
   if (url.pathname === '/healthz') {

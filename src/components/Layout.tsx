@@ -21,12 +21,14 @@ function WalletButton() {
 
 function NetworkPill() {
   const w = useWallet()
+  const label = w.node === 'online' ? w.net?.label : w.node === 'connecting' ? 'Connecting' : w.node === 'unreachable' ? 'Node not answering' : 'No node'
+  const title = w.node === 'online' ? `Connected to Voicecoin ${w.net?.label}` : 'Chain features need a Voicecoin node: set one up here'
   return (
-    <span className="net-pill" title={w.online ? `Connected to Voicecoin ${w.net?.label}` : 'Gateway unreachable'}>
-      <span className={`dot ${w.online ? '' : 'off'}`} />
-      <span className="lbl">{w.online ? w.net?.label : 'Offline'}</span>
-      {w.online && <span data-testid="tip">#{w.tip.toLocaleString()}</span>}
-    </span>
+    <Link to="/node" className="net-pill" title={title} data-testid="net-pill">
+      <span className={`dot ${w.node === 'online' ? '' : 'idle'}`} />
+      <span className="lbl">{label}</span>
+      {w.node === 'online' && <span data-testid="tip">#{w.tip.toLocaleString()}</span>}
+    </Link>
   )
 }
 

@@ -14,6 +14,7 @@ import { VoiceIDPage } from './pages/VoiceID'
 import { Explorer, ExplorerBlock, ExplorerTx } from './pages/Explorer'
 import { Download } from './pages/Download'
 import { Mining } from './pages/Mining'
+import { NeedsNode, NodePage } from './components/NeedsNode'
 
 function ScrollTop() {
   const { pathname } = useLocation()
@@ -33,17 +34,18 @@ createRoot(document.getElementById('root')!).render(
         <Layout>
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/search" element={<SearchPage />} />
-            <Route path="/name/:name" element={<NamePage />} />
-            <Route path="/names" element={<MyNames />} />
-            <Route path="/wallet" element={<WalletPage />} />
-            <Route path="/voiceid" element={<VoiceIDPage />} />
-            <Route path="/voiceid/:domain" element={<VoiceIDPage />} />
-            <Route path="/explorer" element={<Explorer />} />
-            <Route path="/explorer/block/:id" element={<ExplorerBlock />} />
-            <Route path="/explorer/tx/:txid" element={<ExplorerTx />} />
+            <Route path="/search" element={<NeedsNode><SearchPage /></NeedsNode>} />
+            <Route path="/name/:name" element={<NeedsNode><NamePage /></NeedsNode>} />
+            <Route path="/names" element={<NeedsNode><MyNames /></NeedsNode>} />
+            <Route path="/wallet" element={<NeedsNode><WalletPage /></NeedsNode>} />
+            <Route path="/voiceid" element={<NeedsNode><VoiceIDPage /></NeedsNode>} />
+            <Route path="/voiceid/:domain" element={<NeedsNode><VoiceIDPage /></NeedsNode>} />
+            <Route path="/explorer" element={<NeedsNode><Explorer /></NeedsNode>} />
+            <Route path="/explorer/block/:id" element={<NeedsNode><ExplorerBlock /></NeedsNode>} />
+            <Route path="/explorer/tx/:txid" element={<NeedsNode><ExplorerTx /></NeedsNode>} />
             <Route path="/download" element={<Download />} />
             <Route path="/mining" element={<Mining />} />
+            <Route path="/node" element={<NodePage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Layout>

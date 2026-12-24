@@ -1,4 +1,4 @@
-// Request guards for the public gateway (api.voicecoin.org). Pure functions, no I/O,
+// Request guards for the self-hosted gateway (runs next to the user's own node). Pure functions, no I/O,
 // so they can be unit tested without a node (tests/unit/gateway-guards.test.ts).
 
 /** Parse VC_ALLOWED_ORIGINS ("https://a,https://b"). Empty -> no cross-origin access. */

@@ -2,7 +2,7 @@
 // in an AES-GCM vault in localStorage, encrypted with the user's passphrase; while unlocked
 // the key stays in memory. Nothing secret is ever sent to the gateway.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { GatewayBackend } from '../lib/gateway'
+import { GatewayBackend, gatewayUrl, saveGateway } from '../lib/gateway'
 import { Account } from '../core/keys'
 import { Wallet, type PendingName } from '../core/wallet'
 import { createVault, openVault, parseVaultFile, seal, type OpenVault, type VaultFile } from '../core/vault'
@@ -11,11 +11,18 @@ import type { Network } from '../core/networks'
 interface VaultData { mnemonic: string; pending: PendingName[] }
 
 type Status = 'loading' | 'none' | 'locked' | 'unlocked'
+/** none: no gateway set up (the normal case on the public site); unreachable: set up but not answering. */
+export type NodeState = 'none' | 'connecting' | 'online' | 'unreachable'
 
 interface Ctx {
   net: Network | null
   backend: GatewayBackend | null
   online: boolean
+  node: NodeState
+  /** Gateway base URL in use ('' = same origin in dev), or null when none is set up. */
+  gateway: string | null
+  /** Save the user's own gateway URL (null clears it) and reconnect. */
+  setGateway(url: string | null): void
   tip: number
   status: Status
   wallet: Wallet | null
@@ -36,6 +43,8 @@ const storeKey = (net: Network) => `voicecoin-vault/v1/${net.id}`
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [backend, setBackend] = useState<GatewayBackend | null>(null)
   const [online, setOnline] = useState(false)
+  const [gateway, setGatewayState] = useState<string | null>(() => gatewayUrl())
+  const [node, setNode] = useState<NodeState>(() => (gatewayUrl() === null ? 'none' : 'connecting'))
   const [tip, setTip] = useState(0)
   const [status, setStatus] = useState<Status>('loading')
   const [wallet, setWallet] = useState<Wallet | null>(null)
@@ -46,6 +55,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   // Connect, then follow the tip. Re-sync the wallet when a block arrives.
   useEffect(() => {
+    if (gateway === null) { setNode('none'); setOnline(false); return }
     let stop = false
     let last = -1
     const tick = async () => {
@@ -58,16 +68,29 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const t = await b.getTip()
         if (stop) return
         setOnline(true)
+        setNode('online')
         setTip(t.height)
         if (t.height !== last) last = t.height
       } catch {
-        if (!stop) setOnline(false)
+        if (!stop) { setOnline(false); setNode('unreachable') }
       }
     }
     tick()
     const id = setInterval(tick, 4000)
     return () => { stop = true; clearInterval(id) }
-  }, [backend])
+  }, [backend, gateway])
+
+  const setGateway = useCallback((url: string | null) => {
+    saveGateway(url) // throws on a bad URL; the caller shows the message
+    const g = gatewayUrl()
+    vault.current = null
+    setWallet(null)
+    setBackend(null)
+    setOnline(false)
+    setStatus('loading')
+    setNode(g === null ? 'none' : 'connecting')
+    setGatewayState(g)
+  }, [])
 
   const refresh = useCallback(async () => {
     if (!wallet) return
@@ -133,8 +156,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const exportVault = useCallback(() => (backend ? localStorage.getItem(storeKey(backend.network)) : null), [backend])
 
-  const value = useMemo<Ctx>(() => ({ net, backend, online, tip, status, wallet, version, error, create, unlock, lock, forget, refresh, exportVault }),
-    [net, backend, online, tip, status, wallet, version, error, create, unlock, lock, forget, refresh, exportVault])
+  const value = useMemo<Ctx>(() => ({ net, backend, online, node, gateway, setGateway, tip, status, wallet, version, error, create, unlock, lock, forget, refresh, exportVault }),
+    [net, backend, online, node, gateway, setGateway, tip, status, wallet, version, error, create, unlock, lock, forget, refresh, exportVault])
   return <WalletCtx.Provider value={value}>{children}</WalletCtx.Provider>
 }
 

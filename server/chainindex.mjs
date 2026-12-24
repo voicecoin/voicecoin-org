@@ -87,6 +87,23 @@ export function outputEntry(out, height) {
   return { script, addr: addressPart(script), value: toBase(out.value), height };
 }
 
+/** JSON-RPC code of getblockhash for a height above the node's tip ("Block height out of range"). */
+export const RPC_INVALID_PARAMETER = -8;
+
+/**
+ * Wrap getblockhash for rewindToCommonAncestor: the node's out-of-range error means "no block
+ * there" (null); every other error (node restart, timeout, 502) is thrown so the caller retries
+ * on the next poll instead of rolling back hundreds of blocks over a blip.
+ */
+export function heightLookup(getHash) {
+  return async (h) => {
+    try { return await getHash(h); } catch (e) {
+      if (e?.rpcCode === RPC_INVALID_PARAMETER && /out of range/i.test(String(e.message))) return null;
+      throw e;
+    }
+  };
+}
+
 /** How many blocks can be rolled back one by one; a deeper reorg resets and resyncs. */
 export const UNDO_DEPTH = 288;
 
