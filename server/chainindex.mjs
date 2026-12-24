@@ -61,6 +61,7 @@ export function createIndex() {
     height: -1,
     hashes: [], // height -> block hash
     blocks: [], // height -> { hash, time, txs } for /api/blocks without RPC
+    undo: new Map(), // height -> { spends, created, hist } for the last UNDO_DEPTH blocks (reorg rollback)
     utxos: new Map(), // "txid:vout" -> { script, addr, value, height }
     byAddr: createScriptIndex(), // addr -> Set("txid:vout") of confirmed utxos
     history: new Map(), // addr -> Map(txid -> height)
@@ -70,7 +71,7 @@ export function createIndex() {
 }
 
 export function resetIndex(idx) {
-  idx.height = -1; idx.hashes = []; idx.blocks = []; idx.utxos.clear(); idx.byAddr.clear(); idx.history.clear();
+  idx.height = -1; idx.hashes = []; idx.blocks = []; idx.undo.clear(); idx.utxos.clear(); idx.byAddr.clear(); idx.history.clear();
 }
 
 export function addHistory(map, addr, txid, height) {
@@ -86,15 +87,26 @@ export function outputEntry(out, height) {
   return { script, addr: addressPart(script), value: toBase(out.value), height };
 }
 
+/** How many blocks can be rolled back one by one; a deeper reorg resets and resyncs. */
+export const UNDO_DEPTH = 288;
+
+/** The block's parent is not our block h-1 (the node reorged between tip check and fetch). */
+export class ParentMismatch extends Error {}
+
 /**
- * Apply block `h` (getblock verbosity 2) atomically. Phase 1 computes every change against
+ * Apply block `h` (getblock verbosity 2) atomically. It must extend our tip: for h > 0
+ * block.previousblockhash has to equal hashes[h-1], else ParentMismatch and nothing changes. Phase 1 computes every change against
  * the current index plus this block's own outputs and may throw; the index is untouched then.
  * Phase 2 only does Map/Set writes. Applying the same height twice is refused.
  */
 export function applyBlock(idx, block, h, hash) {
   if (h !== idx.height + 1) throw new Error(`applyBlock: expected height ${idx.height + 1}, got ${h}`);
+  if (h > 0 && block.previousblockhash !== idx.hashes[h - 1]) {
+    throw new ParentMismatch(`block ${h} (${hash}) builds on ${block.previousblockhash}, our ${h - 1} is ${idx.hashes[h - 1]}`);
+  }
   const created = new Map(); // key -> entry, created in this block and still unspent
   const spends = []; // { key, prev } of confirmed utxos spent in this block
+  const spentKeys = new Set(); // O(1) double-spend check inside the block
   const hist = []; // [addr, txid]
   for (const tx of block.tx) {
     for (const vin of tx.vin) {
@@ -103,7 +115,7 @@ export function applyBlock(idx, block, h, hash) {
       const own = created.get(key);
       if (own) { created.delete(key); hist.push([own.addr, tx.txid]); continue; }
       const prev = idx.utxos.get(key);
-      if (prev && !spends.some((s) => s.key === key)) { spends.push({ key, prev }); hist.push([prev.addr, tx.txid]); }
+      if (prev && !spentKeys.has(key)) { spentKeys.add(key); spends.push({ key, prev }); hist.push([prev.addr, tx.txid]); }
     }
     for (const out of tx.vout) {
       const e = outputEntry(out, h);
@@ -118,5 +130,38 @@ export function applyBlock(idx, block, h, hash) {
   for (const [addr, txid] of hist) addHistory(idx.history, addr, txid, h);
   idx.hashes[h] = hash;
   idx.blocks[h] = { hash, time: block.time, txs: block.tx.length };
+  idx.undo.set(h, { spends, created: [...created].map(([key, e]) => [key, e.addr]), hist });
+  idx.undo.delete(h - UNDO_DEPTH);
   idx.height = h;
+}
+
+/** Undo the tip block. Returns false (index untouched) when no undo data is kept for it. */
+export function rollbackBlock(idx) {
+  const h = idx.height;
+  const u = idx.undo.get(h);
+  if (h < 0 || !u) return false;
+  for (const [key, addr] of u.created) { idx.utxos.delete(key); idx.byAddr.remove(addr, key); }
+  for (const { key, prev } of u.spends) { idx.utxos.set(key, prev); idx.byAddr.add(prev.addr, key); }
+  for (const [addr, txid] of u.hist) {
+    const m = idx.history.get(addr);
+    if (m?.get(txid) === h) { m.delete(txid); if (!m.size) idx.history.delete(addr); }
+  }
+  idx.undo.delete(h);
+  idx.hashes.length = h; idx.blocks.length = h;
+  idx.height = h - 1;
+  return true;
+}
+
+/**
+ * Walk back from our tip until our block at that height is the node's (hashAt(h) is the node's
+ * hash at h, or null above its tip). Rolls back block by block; if undo data runs out, resets
+ * so the caller resyncs from genesis. Returns the number of blocks undone (or 'reset').
+ */
+export async function rewindToCommonAncestor(idx, hashAt) {
+  let undone = 0;
+  while (idx.height >= 0 && idx.hashes[idx.height] !== (await hashAt(idx.height))) {
+    if (!rollbackBlock(idx)) { resetIndex(idx); return 'reset'; }
+    undone++;
+  }
+  return undone;
 }

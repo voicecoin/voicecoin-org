@@ -18,7 +18,7 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { parseOrigins, corsHeaders, createRateLimiter, clientIp, rateKey, bodyLimit, regtestAllowed, preflight, createTtlCache, NodeUnavailable, errorResponse } from './guards.mjs';
 import { createScriptIndex, SCRIPT_HEX_MAX, blocksLimit, latestBlocks } from './scriptindex.mjs';
-import { toBase, createIndex, resetIndex, applyBlock, outputEntry, addHistory } from './chainindex.mjs';
+import { toBase, createIndex, applyBlock, rewindToCommonAncestor, ParentMismatch, outputEntry, addHistory } from './chainindex.mjs';
 
 const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:18643';
 const PORT = Number(process.env.PORT || 8787);
@@ -62,17 +62,23 @@ const idx = createIndex();
 
 async function syncBlocks() {
   const tip = await rpc('getblockcount');
-  // Reorg check: if our tip is no longer on the main chain, rebuild (fine for a small chain).
-  if (idx.height >= 0) {
-    const ours = idx.hashes[idx.height];
-    const theirs = idx.height <= tip ? await rpc('getblockhash', [idx.height]) : null;
-    if (ours !== theirs) { console.log(`[gateway] reorg at ${idx.height}, rebuilding index`); resetIndex(idx); }
-  }
+  const hashAt = async (h) => (h <= tip ? rpc('getblockhash', [h]) : null);
+  // Reorg check: roll our tip back to the last block the node still has at that height.
+  const r = await rewindToCommonAncestor(idx, hashAt);
+  if (r) console.log(`[gateway] reorg: ${r === 'reset' ? 'undo data exhausted, rebuilding index' : `rolled back ${r} block(s)`}`);
   while (idx.height < tip) {
     const h = idx.height + 1;
     const hash = await rpc('getblockhash', [h]);
     const block = await rpc('getblock', [hash, 2]);
-    applyBlock(idx, block, h, hash); // all-or-nothing
+    try {
+      applyBlock(idx, block, h, hash); // all-or-nothing, refuses a block whose parent is not ours
+    } catch (e) {
+      if (!(e instanceof ParentMismatch)) throw e;
+      // The node reorged after our tip check: undo our stale blocks, next poll continues from the fork.
+      const n = await rewindToCommonAncestor(idx, (x) => rpc('getblockhash', [x]).catch(() => null));
+      console.log(`[gateway] reorg during sync at ${h}: ${n === 'reset' ? 'rebuilding index' : `rolled back ${n} block(s)`}`);
+      return;
+    }
   }
 }
 

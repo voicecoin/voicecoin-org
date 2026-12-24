@@ -21,6 +21,9 @@ Ops (Satoshi) provides the host and the node; this guide is the rest.
    Caddy (default config) drops any incoming `X-Forwarded-For` and sets it to the peer it saw; that is why
    `VC_TRUST_PROXY=1` (= one trusted hop). The gateway reads XFF only when the TCP peer is loopback, and takes
    the entry `VC_TRUST_PROXY` places from the right, never the client-supplied left end. Without a proxy, leave it unset.
+   Set `VC_TRUST_PROXY` only if Caddy is the ONLY loopback client of port 8787 on this host: no `ssh -L` tunnels,
+   socat, docker-proxy or other local forwarders, because any of them would arrive from 127.0.0.1 and could then
+   supply its own `X-Forwarded-For`.
 
    Why the browser calls api.voicecoin.org directly (no Vercel `/api` rewrite): through a rewrite every request
    reaches Caddy from a Vercel edge IP, so all site users would share a few rate-limit buckets and one abuser
