@@ -62,6 +62,9 @@ test('register a name through your own node, set on /node', async ({ page }) => 
   // Wallet: Names panel, and only network fees were paid
   await go(page, '/wallet')
   await expect(page.getByTestId('wallet-names')).toContainText(`${label}.voice`)
+  await expect(page.getByTestId('gateway-active')).toHaveText(GW)
+  await expect(page.getByTestId('gateway-remote')).toHaveCount(0) // loopback: no warning
+  await expect(page.getByTestId('fee-warning')).toHaveCount(0)
   const spendable = vc(await page.getByTestId('balance').innerText())
   const locked = vc(await page.getByTestId('locked').innerText())
   const fees = 10 - spendable - locked

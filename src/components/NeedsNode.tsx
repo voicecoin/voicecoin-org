@@ -42,7 +42,7 @@ export function NoNodePanel() {
       )}
       <ul className="hint">
         <li><Link to="/download">Download Voicecoin Qt</Link>: the full desktop wallet with its own node.</li>
-        <li>Already run a node? Start the gateway next to it (<code>npm run gateway</code>, see deploy/README.md), then enter its address. It is saved in this browser only.</li>
+        <li>Already run a node? Start the gateway next to it (<code>npm run gateway</code>, see deploy/README.md), then enter its address. It is saved in this browser only. Use http://127.0.0.1 or an https address: this https page cannot reach a plain http address on your LAN.</li>
       </ul>
       <GatewaySetting />
     </div>

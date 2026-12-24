@@ -3,6 +3,7 @@
 import { BackendError, type Backend, type ChainTip, type HistoryEntry, type NameRecord, type Utxo } from '../core/backend';
 import { NETWORKS, type Network, type NetworkId } from '../core/networks';
 import { bytesToHex, hexToBytes } from '../core/bytes';
+import { checkFeeRate } from './feeguard';
 
 // There is no public Voicecoin API. Chain features talk to a gateway the user runs next to
 // their own node (server/gateway.mjs), chosen on the /node page and kept in localStorage.
@@ -22,8 +23,20 @@ export function normalizeGateway(raw: string): string | null {
   return (u.origin + u.pathname).replace(/\/+$/, '');
 }
 
+/** The saved gateway, re-validated on every read (http/https, well-formed, no credentials); junk is ignored. */
 function stored(): string | null {
-  try { return globalThis.localStorage?.getItem(GATEWAY_KEY) ?? null; } catch { return null; }
+  let v: string | null = null;
+  try { v = globalThis.localStorage?.getItem(GATEWAY_KEY) ?? null; } catch { return null; }
+  return v ? normalizeGateway(v) : null;
+}
+
+/** True for loopback hosts (127.0.0.0/8, ::1, localhost): a gateway on your own machine. */
+export function isLoopbackGateway(url: string | null): boolean {
+  if (url === null) return false;
+  if (url === '') return true; // same origin in dev (vite proxy to a local gateway)
+  let h: string;
+  try { h = new URL(url).hostname.toLowerCase(); } catch { return false; }
+  return h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^127(\.\d{1,3}){3}$/.test(h);
 }
 
 /** Base URL of the gateway in use: saved setting, else '' in dev, else the build-time value, else null (none). */
@@ -99,7 +112,9 @@ export class GatewayBackend implements Backend {
   }
 
   async estimateFeeRate(targetBlocks: number): Promise<bigint> {
-    return BigInt((await api<{ rate: string }>(`/fee/${targetBlocks}`)).rate);
+    const raw = (await api<{ rate: string }>(`/fee/${targetBlocks}`)).rate;
+    if (typeof raw !== 'string' || !/^\d{1,20}$/.test(raw)) throw new BackendError('The node sent a malformed fee rate.');
+    try { return checkFeeRate(BigInt(raw)); } catch (e) { throw new BackendError((e as Error).message, 'fee-cap'); }
   }
 
   async broadcast(raw: Uint8Array): Promise<string> {

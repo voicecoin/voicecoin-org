@@ -12,6 +12,8 @@ import { useWallet } from '../state/wallet'
 import { NEEDS_NODE, isOffline } from '../lib/offline'
 import { NetworkSelect } from '../components/NetworkSelect'
 import { SignPanel } from '../components/SignVerify'
+import { FeeConfirm } from '../components/FeeConfirm'
+import { isLoopbackGateway } from '../lib/gateway'
 import { Alert, Mono, NameText, Spinner, VC, short, useAction } from '../components/ui'
 
 export function WalletPage() {
@@ -118,6 +120,7 @@ function WalletHome() {
         </div>
       </div>
       {w.error && <Alert kind="warn">{w.error}</Alert>}
+      <GatewayLine />
       <div className="two-col">
         <div>
           <div className="panel">
@@ -196,9 +199,9 @@ function SendPanel() {
           <div className="line"><span className="k">Amount</span><span className="mono">{VC(draft.sent)}</span></div>
           <div className="line"><span className="k">Network fee</span><span className="mono">{VC(draft.fee)}</span></div>
           <div className="row">
-            <button className="btn primary" disabled={a.busy} data-testid="send-confirm" onClick={() => a.run(async () => {
+            <FeeConfirm draft={draft}>{(ok) => <button className="btn primary" disabled={a.busy || !ok} data-testid="send-confirm" onClick={() => a.run(async () => {
               setSent(await wallet.broadcast(draft)); setDraft(null); setTo(''); setAmt(''); await w.refresh()
-            })}>{a.busy ? <Spinner /> : 'Send'}</button>
+            })}>{a.busy ? <Spinner /> : 'Send'}</button>}</FeeConfirm>
             <button className="btn ghost" onClick={() => setDraft(null)}>Cancel</button>
           </div>
         </div>
@@ -231,4 +234,19 @@ function NextStep() {
   else if (names.length) body = <>Your names are on chain. <Link to={`/name/${names[0].name.slice(4)}`}>{names[0].name.slice(4)}</Link> · <Link to="/explorer">Explorer</Link></>
   else return null
   return <div className="panel next-step" data-testid="next-step">{body}</div>
+}
+
+/** Which node the wallet trusts for balances, fees and broadcast; warns when it is not on this machine. */
+function GatewayLine() {
+  const w = useWallet()
+  if (w.node !== 'online' || w.gateway === null) return null
+  const local = isLoopbackGateway(w.gateway)
+  return (
+    <div className="panel" data-testid="gateway-line" style={{ padding: '12px 18px' }}>
+      <div className="line"><span className="k">Node gateway</span><span className="mono small" data-testid="gateway-active">{w.gateway || 'this site (dev proxy)'}</span><Link to="/node" className="small">Change</Link></div>
+      {!local && (
+        <Alert kind="warn"><span data-testid="gateway-remote">This gateway is not on your machine. It sees which addresses you look up and can show false balances, payments and names, or quote high fees. Use a gateway next to your own node, on 127.0.0.1.</span></Alert>
+      )}
+    </div>
+  )
 }

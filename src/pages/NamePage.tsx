@@ -11,6 +11,7 @@ import type { Draft } from '../core/builder'
 import type { PendingName } from '../core/wallet'
 import { nameWire, type NameWire } from '../lib/gateway'
 import { useWallet } from '../state/wallet'
+import { FeeConfirm } from '../components/FeeConfirm'
 import { Alert, Avatar, Mono, NameText, Spinner, VC, useAction } from '../components/ui'
 
 export function NamePage() {
@@ -88,7 +89,7 @@ function Review({ draft, label, onConfirm, onCancel, busy }: { draft: Draft; lab
       <div className="line"><span className="k">Network fee</span><span className="mono">{VC(draft.fee)}</span></div>
       <div className="line"><span className="k">Size</span><span className="mono">{draft.vsize} vB at {draft.feeRate.toString()} per vB</span></div>
       <div className="row">
-        <button className="btn primary" onClick={onConfirm} disabled={busy} data-testid="confirm">{busy ? <Spinner /> : <Check size={16} />} {label}</button>
+        <FeeConfirm draft={draft}>{(ok) => <button className="btn primary" onClick={onConfirm} disabled={busy || !ok} data-testid="confirm">{busy ? <Spinner /> : <Check size={16} />} {label}</button>}</FeeConfirm>
         <button className="btn ghost" onClick={onCancel} disabled={busy}>Cancel</button>
       </div>
     </div>
