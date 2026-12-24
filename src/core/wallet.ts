@@ -23,7 +23,8 @@ import {
 } from './builder';
 import { NAME_LOCKED_AMOUNT, type Network } from './networks';
 import { SALT_BYTES, expiry, isVoiceprintName, parseDomain, type Expiry } from './names';
-import { attribute, buildInscription, parseVoiceID, serializeVoiceID, type Attribution, type Inscription } from './voiceprint';
+import { attribute, buildInscription, parseVoiceID, serializeVoiceID, type Attribution, type Inscription, type Mark } from './voiceprint';
+import { Kind, MAX_WALLET_PARTS, attribute3, build3, encodeSound, encodeText, isV3, joinSound, joinText, parse3, planParts, walk3, type Built3, type Codec, type Resolved3, type Sound } from './inscription3';
 
 /** A name registration between commit and reveal. Stored inside the encrypted vault. */
 export interface PendingName {
@@ -40,6 +41,8 @@ export interface PendingName {
   revealTxid?: string;
   /** For a voiceprint: link it from this domain after the reveal. */
   linkDomain?: string;
+  /** Shown in the pending list, e.g. "Text, part 2 of 3". */
+  label?: string;
 }
 
 export interface OwnedName {
@@ -72,8 +75,30 @@ export interface VoiceIDView {
   vi?: string;
   addr: Record<string, string>;
   voiceprint?: { name: string; inscription: Inscription; attribution: Attribution; height: number; expired: boolean };
+  /** When the VoiceID points at a v3 text or sound inscription. */
+  inscription?: InscriptionView;
   error?: string;
 }
+
+/** A resolved v3 inscription (text or sound), all parts. */
+export interface InscriptionView {
+  name: string;
+  resolved: Resolved3;
+  text?: string;
+  sound?: Sound;
+  domain: string;
+  /** Attribution of the head (its one signature covers the whole work); null when the work is incomplete. */
+  attribution: Attribution | null;
+  height: number;
+  expired: boolean;
+  problem?: string;
+}
+
+/** Content for a v3 inscription before it is split into parts. */
+export type Content3 = { kind: Kind.TEXT; text: string } | { kind: Kind.SOUND; codec: Codec; frames: Uint8Array[] };
+
+/** Bytes inscribed for `c`: NFC text with LF line ends, or a sound body (codec byte + data). */
+export const content3Bytes = (c: Content3): Uint8Array => (c.kind === Kind.TEXT ? encodeText(c.text) : encodeSound({ codec: c.codec, frames: c.frames }));
 
 export interface WalletEvents {
   /** Called when pending names change; the caller re-encrypts the vault. */
@@ -456,6 +481,11 @@ export class Wallet {
         view.error = 'The linked voiceprint is not on chain yet.';
         return view;
       }
+      if (isV3(vr.value)) {
+        view.inscription = await this.inscription(viName);
+        if (view.inscription.domain !== d.domain && view.inscription.attribution && view.inscription.attribution !== 'UNSIGNED') view.inscription.attribution = 'OTHER_DOMAIN';
+        return view;
+      }
       const a = attribute(this.net.chain, d.domain, viName, vr.value, addressScript(record.script));
       view.voiceprint = { name: viName, ...a, height: vr.height, expired: vr.expired };
     } catch (e) {
@@ -469,23 +499,90 @@ export class Wallet {
    * flag) only when `domain` is held by this wallet: the signing key is the
    * key of the address that holds the domain.
    */
-  prepareVoiceprint(template: Uint8Array, domain: string, selfPublished: boolean): { name: string; value: Uint8Array; signed: boolean; inscription: Inscription } {
-    let domainKey: Uint8Array | undefined;
-    let d = '';
-    if (domain) {
-      const pd = parseDomain(domain);
-      d = pd.domain;
-      const n = this.ownedName(pd.name);
-      if (n) domainKey = this.signer(n.coin.keyRef);
-    }
-    const r = buildInscription({ chain: this.net.chain, embedding: template, domain: d, domainKey, selfPublished: selfPublished && !!domainKey });
+  prepareVoiceprint(template: Uint8Array, domain: string, mark: Mark | boolean): { name: string; value: Uint8Array; signed: boolean; inscription: Inscription } {
+    const m: Mark = mark === true ? 'self' : mark === false ? 'none' : mark;
+    const { domain: d, domainKey } = this.domainKey(domain);
+    const r = buildInscription({ chain: this.net.chain, embedding: template, domain: d, domainKey, selfPublished: m === 'self' && !!domainKey, permission: m === 'permission' && !!domainKey });
     return { ...r, signed: !!domainKey };
+  }
+
+  /** The key that holds `domain` in this wallet, if any. */
+  private domainKey(domain: string): { domain: string; domainKey?: Uint8Array } {
+    if (!domain) return { domain: '' };
+    const pd = parseDomain(domain);
+    const n = this.ownedName(pd.name);
+    return { domain: pd.domain, domainKey: n ? this.signer(n.coin.keyRef) : undefined };
+  }
+
+  /** Whether an inscription for `domain` would be signed (this wallet holds it). */
+  canSign(domain: string): boolean {
+    return !!this.domainKey(domain).domainKey;
+  }
+
+  /** Number of parts `content` needs when attached to `domain` (signed only if this wallet holds it). */
+  countParts(content: Content3, domain: string): number {
+    const { domain: d, domainKey } = this.domainKey(domain);
+    return planParts(content.kind, content3Bytes(content), domainKey ? d : '', 0).length;
+  }
+
+  /**
+   * Splits and builds a v3 text or sound inscription. Only the last part (the
+   * head) is signed and carries the name and the flag the user chose, and only
+   * when this wallet holds `domain`; its key covers every earlier part.
+   */
+  prepareInscription(content: Content3, domain: string, mark: Mark): { parts: Built3[]; signed: boolean } {
+    const { domain: d, domainKey } = this.domainKey(domain);
+    const parts = build3({ chain: this.net.chain, kind: content.kind, content: content3Bytes(content), domain: d, domainKey, mark });
+    if (parts.length > MAX_WALLET_PARTS) throw new BuildError(`That needs ${parts.length} parts; this wallet publishes at most ${MAX_WALLET_PARTS}. Make it shorter.`);
+    return { parts, signed: !!domainKey };
+  }
+
+  /** Rough reveal fee for a value of `valueLength` bytes (two P2WPKH inputs, the name output, change). */
+  estimateRevealFee(valueLength: number, feeRate: bigint): bigint {
+    return feeRate * BigInt(11 + 2 * 68 + 31 + 9 + 3 + 67 + 3 + 20 + 3 + valueLength + 25);
+  }
+
+  /** Commits every part, one transaction each; each salt is saved before its broadcast. */
+  async commitParts(parts: Built3[], feeRate: bigint, labelOf: (i: number) => string): Promise<string[]> {
+    const ids: string[] = [];
+    for (const [i, p] of parts.entries()) {
+      const { draft, pending } = await this.draftRegister(p.name, p.value, feeRate, 'voiceprint');
+      ids.push(await this.commitRegister(draft, { ...pending, label: labelOf(i) }));
+    }
+    return ids;
+  }
+
+  /** Resolves a v3 work from its head's vi: name, walking back to part 1. The head's signature attributes the whole work. */
+  async inscription(name: string): Promise<InscriptionView> {
+    const rec = await this.backend.nameShow(name);
+    if (!rec) throw new BuildError('Inscription not found.');
+    const resolved = await walk3(name, async (n) => (n === name ? rec.value : ((await this.backend.nameShow(n))?.value ?? null)));
+    const head = resolved.parts[resolved.parts.length - 1];
+    const domain = head.inscription.domain;
+    let attribution: Attribution | null = null;
+    if (resolved.complete) {
+      const owner = domain ? ((await this.backend.nameShow(parseDomain(domain).name))?.script ?? null) : null;
+      attribution = attribute3(this.net.chain, head.name, head.inscription, owner && addressScript(owner));
+    }
+    const view: InscriptionView = { name, resolved, domain, attribution, height: rec.height, expired: rec.expired, problem: resolved.problem };
+    try {
+      if (resolved.kind === Kind.TEXT) view.text = joinText(resolved);
+      else view.sound = joinSound(resolved);
+    } catch (e) {
+      view.problem = (e as Error).message;
+    }
+    return view;
   }
 
   /** After the vi: reveal: point the domain's VoiceID value at the voiceprint (keeps other members). */
   draftLinkVoiceprint(domain: string, viName: string, feeRate: bigint): Draft {
     const d = parseDomain(domain);
     const n = this.requireName(d.name);
+    const own = this.names.find((x) => x.name === viName);
+    if (own && isV3(own.value)) {
+      const i = parse3(own.value);
+      if (i.part + 1 !== i.parts) throw new BuildError(`That is part ${i.part + 1} of ${i.parts}. Link the last part: it covers the whole work.`);
+    }
     const id = parseVoiceID(n.value);
     id.vi = viName.slice(3);
     if (!id.addr.vc) id.addr.vc = scriptToAddress(addressScript(n.coin.script), this.net) ?? this.receiveKey().address;

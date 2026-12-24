@@ -16,9 +16,17 @@ import { VI_PREFIX, parseDomain } from './names';
 export const MAGIC = utf8ToBytes('VOI2');
 export const FORMAT_VERSION = 2;
 export const FLAG_SELF_PUBLISHED = 0x01;
+/** Spec 3b: not the publisher's own; they declare the speaker's or family's permission. Needs a signature. */
+export const FLAG_PERMISSION = 0x02;
+const KNOWN_FLAGS = FLAG_SELF_PUBLISHED | FLAG_PERMISSION;
+
+/** What the publisher declared on the consent screen. */
+export type Mark = 'self' | 'permission' | 'none';
+export const flagsForMark = (m: Mark): number => (m === 'self' ? FLAG_SELF_PUBLISHED : m === 'permission' ? FLAG_PERMISSION : 0);
 export const SIGNATURE_LENGTH = 65;
 export const MAX_DOMAIN_FIELD = 133;
-export const SIGNATURE_TAG = 'VoiceCoin voiceprint v2';
+/** Protocol constant (inscription.h SIGNATURE_TAG, brand spelling since 2026-12-22). Changing it breaks signatures. */
+export const SIGNATURE_TAG = 'Voicecoin voiceprint v2';
 
 export enum Model {
   ECAPA_192_INT8 = 1,
@@ -76,13 +84,18 @@ export interface Inscription {
   embedding: Uint8Array;
 }
 
+function checkFlags(flags: number, sigLen: number) {
+  if (flags & ~KNOWN_FLAGS) throw new VoiceprintError('Reserved flags set.');
+  if (flags & FLAG_SELF_PUBLISHED && flags & FLAG_PERMISSION) throw new VoiceprintError('Self-published and permission flags are exclusive.');
+  if (flags && sigLen === 0) throw new VoiceprintError(flags & FLAG_SELF_PUBLISHED ? 'Self-published needs a signature.' : 'Permission needs a signature.');
+}
+
 export function serializeInscription(i: Inscription): Uint8Array {
   checkEmbedding(i.model, i.embedding);
   const d = utf8ToBytes(i.domain);
   if (d.length > MAX_DOMAIN_FIELD) throw new VoiceprintError('Domain too long.');
   if (i.signature.length !== 0 && i.signature.length !== SIGNATURE_LENGTH) throw new VoiceprintError('Bad signature length.');
-  if (i.flags & ~FLAG_SELF_PUBLISHED) throw new VoiceprintError('Reserved flags set.');
-  if (i.flags & FLAG_SELF_PUBLISHED && i.signature.length === 0) throw new VoiceprintError('Self-published needs a signature.');
+  checkFlags(i.flags, i.signature.length);
   if (i.signature.length && !i.domain) throw new VoiceprintError('A signature needs a domain.');
   const out = concatBytes(
     MAGIC,
@@ -103,7 +116,6 @@ export function parseInscription(v: Uint8Array): Inscription {
   const model = v[5];
   const flags = v[6];
   const dlen = v[7];
-  if (flags & ~FLAG_SELF_PUBLISHED) throw new VoiceprintError('Reserved flags set.');
   if (dlen > MAX_DOMAIN_FIELD) throw new VoiceprintError('Domain too long.');
   let p = 8;
   if (p + dlen + 1 > v.length) throw new VoiceprintError('Truncated.');
@@ -116,7 +128,7 @@ export function parseInscription(v: Uint8Array): Inscription {
   const embedding = v.slice(p);
   if (signature.length !== slen) throw new VoiceprintError('Truncated.');
   checkEmbedding(model, embedding);
-  if (flags & FLAG_SELF_PUBLISHED && slen === 0) throw new VoiceprintError('Self-published without signature.');
+  checkFlags(flags, slen);
   if (domain) parseDomain(domain); // throws for an invalid domain field
   return { model, flags, domain, signature, embedding };
 }
@@ -145,6 +157,8 @@ export interface BuildInscription {
   domainKey?: Uint8Array;
   /** User confirmed it is their own voice (consent screen). Ignored without domainKey. */
   selfPublished: boolean;
+  /** User declared it is someone else's voice and they have permission. Exclusive with selfPublished. */
+  permission?: boolean;
 }
 
 export function buildInscription(b: BuildInscription): { name: string; value: Uint8Array; inscription: Inscription } {
@@ -155,7 +169,8 @@ export function buildInscription(b: BuildInscription): { name: string; value: Ui
   let flags = 0;
   let signature: Uint8Array = new Uint8Array();
   if (b.domainKey && domain) {
-    flags = b.selfPublished ? FLAG_SELF_PUBLISHED : 0;
+    if (b.selfPublished && b.permission) throw new VoiceprintError('Choose either own voice or permission, not both.');
+    flags = flagsForMark(b.selfPublished ? 'self' : b.permission ? 'permission' : 'none');
     signature = signMessage(signatureMessage(b.chain, bytesToHex(hash), domain, flags), b.domainKey);
   }
   const inscription: Inscription = { model, flags, domain, signature, embedding: b.embedding };
@@ -207,11 +222,12 @@ export function serializeVoiceID(id: VoiceID): Uint8Array {
   return bytes;
 }
 
-export type Attribution = 'SELF_PUBLISHED' | 'OWNER_SIGNED' | 'UNSIGNED' | 'OTHER_DOMAIN' | 'OWNER_CANNOT_SIGN' | 'NOT_OWNER';
+export type Attribution = 'SELF_PUBLISHED' | 'OWNER_SIGNED' | 'UNSIGNED' | 'OTHER_DOMAIN' | 'OWNER_CANNOT_SIGN' | 'NOT_OWNER' | 'PERMISSION_DECLARED';
 
 export const ATTRIBUTION_TEXT: Record<Attribution, string> = {
   SELF_PUBLISHED: 'Signed by the current holder of this name, who marked it as their own voice.',
   OWNER_SIGNED: 'Signed by the current holder of this name.',
+  PERMISSION_DECLARED: "Signed by the current holder of this name, who declared it is someone else's and that they have permission.",
   UNSIGNED: 'Not signed. Only the pointer in this name links it to the voiceprint.',
   OTHER_DOMAIN: 'Signed for a different name.',
   OWNER_CANNOT_SIGN: 'The name is held by a script that cannot sign messages.',
@@ -228,5 +244,5 @@ export function attribute(chain: string, domain: string, viName: string, viValue
   if (!c.hash) return { inscription, attribution: 'OWNER_CANNOT_SIGN' };
   const signer = recoverSigner(signatureMessage(chain, viName.slice(VI_PREFIX.length), d, inscription.flags), inscription.signature);
   if (!signer || !equalBytes(signer, c.hash)) return { inscription, attribution: 'NOT_OWNER' };
-  return { inscription, attribution: inscription.flags & FLAG_SELF_PUBLISHED ? 'SELF_PUBLISHED' : 'OWNER_SIGNED' };
+  return { inscription, attribution: inscription.flags & FLAG_SELF_PUBLISHED ? 'SELF_PUBLISHED' : inscription.flags & FLAG_PERMISSION ? 'PERMISSION_DECLARED' : 'OWNER_SIGNED' };
 }

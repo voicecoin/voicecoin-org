@@ -15,14 +15,14 @@ export function signMessage(message: string, priv: Uint8Array): Uint8Array {
 }
 
 /** Returns the hash160 of the signing key, or null. */
-export function recoverSigner(message: string, sig: Uint8Array): Uint8Array | null {
+export function recoverSigner(message: string, sig: Uint8Array, magic = MESSAGE_MAGIC): Uint8Array | null {
   if (sig.length !== 65) return null;
   const h = sig[0];
   if (h < 27 || h > 34) return null;
   const recid = (h - 27) & 3;
   const compressed = h >= 31;
   try {
-    const pub = secp256k1.recoverPublicKey(concatBytes(Uint8Array.of(recid), sig.slice(1)), messageHash(message), { prehash: false });
+    const pub = secp256k1.recoverPublicKey(concatBytes(Uint8Array.of(recid), sig.slice(1)), messageHash(message, magic), { prehash: false });
     const key = compressed ? pub : secp256k1.Point.fromBytes(pub).toBytes(false);
     return hash160(key);
   } catch {
