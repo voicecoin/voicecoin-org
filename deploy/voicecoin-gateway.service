@@ -1,0 +1,20 @@
+[Unit]
+Description=Voicecoin gateway (api.voicecoin.org)
+After=network-online.target voicecoind.service
+Wants=network-online.target
+
+[Service]
+User=voicecoin
+WorkingDirectory=/opt/voicecoin-org
+EnvironmentFile=/etc/voicecoin/gateway.env
+ExecStart=/usr/bin/node server/gateway.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/var/lib/voicecoind
+
+[Install]
+WantedBy=multi-user.target

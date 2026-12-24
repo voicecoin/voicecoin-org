@@ -11,16 +11,22 @@
 //
 // Env: VC_RPC_URL (default http://127.0.0.1:18643), VC_RPC_USER, VC_RPC_PASSWORD or
 // VC_RPC_COOKIE (path to .cookie), PORT (default 8787), HOST (default 127.0.0.1).
-// Regtest only: POST /api/regtest/faucet and /api/regtest/mine, using the node wallet.
+// Public: VC_ALLOWED_ORIGINS, VC_RATE_LIMIT (req/min/IP, default 120), VC_TRUST_PROXY=1.
+// Regtest only (VC_ENABLE_REGTEST=1 and node on regtest): POST /api/regtest/faucet and /api/regtest/mine, using the node wallet.
 
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
+import { parseOrigins, corsHeaders, createRateLimiter, clientIp, bodyLimit, regtestAllowed } from './guards.mjs';
 
 const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:18643';
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
 const POLL_MS = Number(process.env.POLL_MS || 1500);
 const COIN = 100_000_000n;
+// Public-deployment guards (deploy/README.md).
+const ALLOWED_ORIGINS = parseOrigins(process.env.VC_ALLOWED_ORIGINS || '');
+const TRUST_PROXY = process.env.VC_TRUST_PROXY === '1';
+const limiter = createRateLimiter({ limit: Number(process.env.VC_RATE_LIMIT || 120), windowMs: 60_000 });
 
 function rpcAuth() {
   if (process.env.VC_RPC_COOKIE) return readFileSync(process.env.VC_RPC_COOKIE, 'utf8').trim();
@@ -161,14 +167,17 @@ async function syncMempool() {
 }
 
 let syncing = false;
+let lastSyncOk = false;
 async function sync() {
   if (syncing) return;
   syncing = true;
   try {
     await syncBlocks();
     await syncMempool();
+    lastSyncOk = true;
     if (!idx.ready) { idx.ready = true; console.log(`[gateway] index ready at height ${idx.height}`); }
   } catch (e) {
+    lastSyncOk = false;
     console.error('[gateway] sync failed:', e.message);
   } finally {
     syncing = false;
@@ -281,7 +290,7 @@ const routes = [
     return { balance: balance.toString(), utxos, history: historyOf(s) };
   }],
   ['POST', /^\/api\/regtest\/faucet$/, async (_, body) => {
-    if ((await chain()) !== 'regtest') throw new HttpError(403, 'faucet is regtest only');
+    if (!regtestAllowed(process.env, await chain())) throw new HttpError(403, 'faucet is regtest only');
     if (typeof body?.script !== 'string' || !HEX.test(body.script)) throw new HttpError(400, 'script required');
     const { address } = await rpc('decodescript', [body.script]);
     if (!address) throw new HttpError(400, 'not an address script');
@@ -290,7 +299,7 @@ const routes = [
     return { txid, amount: (10n * COIN).toString() };
   }],
   ['POST', /^\/api\/regtest\/mine$/, async (_, body) => {
-    if ((await chain()) !== 'regtest') throw new HttpError(403, 'mining endpoint is regtest only');
+    if (!regtestAllowed(process.env, await chain())) throw new HttpError(403, 'mining endpoint is regtest only');
     const n = Math.min(Math.max(Number(body?.blocks || 1), 1), 200);
     const w = process.env.VC_FAUCET_WALLET || '';
     const addr = await rpc('getnewaddress', [], w);
@@ -302,17 +311,24 @@ const routes = [
 
 class HttpError extends Error { constructor(status, m) { super(m); this.status = status; } }
 
-function send(res, status, obj) {
-  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+function send(res, status, obj, extra = {}) {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...corsHeaders(res.req.headers.origin, ALLOWED_ORIGINS), ...extra });
   res.end(JSON.stringify(obj));
 }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type' });
+    const cors = corsHeaders(req.headers.origin, ALLOWED_ORIGINS);
+    res.writeHead(cors['access-control-allow-origin'] ? 204 : 403, { ...cors, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' });
     return res.end();
   }
+  if (url.pathname === '/healthz') {
+    const ok = idx.ready;
+    return send(res, ok ? 200 : 503, { ok, height: idx.height, synced: lastSyncOk });
+  }
+  const rl = limiter.take(clientIp(req, TRUST_PROXY));
+  if (!rl.ok) return send(res, 429, { error: 'rate limited' }, { 'retry-after': String(rl.retryAfter) });
   for (const [method, re, fn] of routes) {
     const m = url.pathname.match(re);
     if (!m || req.method !== method) continue;
@@ -320,8 +336,10 @@ const server = http.createServer(async (req, res) => {
       if (!idx.ready && !url.pathname.startsWith('/api/tip')) throw new HttpError(503, 'index is starting');
       let body;
       if (method === 'POST') {
+        const max = bodyLimit(url.pathname);
+        if (Number(req.headers['content-length'] || 0) > max) throw new HttpError(413, 'body too large');
         let raw = '';
-        for await (const c of req) { raw += c; if (raw.length > 1_000_000) throw new HttpError(413, 'body too large'); }
+        for await (const c of req) { raw += c; if (raw.length > max) throw new HttpError(413, 'body too large'); }
         try { body = raw ? JSON.parse(raw) : {}; } catch { throw new HttpError(400, 'invalid JSON'); }
       }
       return send(res, 200, await fn(m.slice(1), body, url.searchParams));
