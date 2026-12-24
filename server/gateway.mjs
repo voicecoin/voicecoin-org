@@ -16,7 +16,8 @@
 
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
-import { parseOrigins, corsHeaders, createRateLimiter, clientIp, bodyLimit, regtestAllowed } from './guards.mjs';
+import { parseOrigins, corsHeaders, createRateLimiter, clientIp, bodyLimit, regtestAllowed, preflight } from './guards.mjs';
+import { createScriptIndex, SCRIPT_HEX_MAX, blocksLimit, latestBlocks } from './scriptindex.mjs';
 
 const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:18643';
 const PORT = Number(process.env.PORT || 8787);
@@ -95,8 +96,10 @@ const idx = {
   height: -1,
   hashes: [], // height -> block hash
   utxos: new Map(), // "txid:vout" -> { script, addr, value, height }
+  byAddr: createScriptIndex(), // addr -> Set("txid:vout") of confirmed utxos
+  blocks: [], // height -> { hash, time, txs } for /api/blocks without RPC
   history: new Map(), // addr -> Map(txid -> height)
-  mempool: { outs: new Map(), spent: new Set(), history: new Map() },
+  mempool: { outs: new Map(), byAddr: createScriptIndex(), spent: new Set(), history: new Map() },
   ready: false,
 };
 
@@ -111,19 +114,21 @@ function indexTx(tx, height) {
     if (vin.coinbase) continue;
     const key = `${vin.txid}:${vin.vout}`;
     const prev = idx.utxos.get(key);
-    if (prev) { idx.utxos.delete(key); addHistory(idx.history, prev.addr, tx.txid, height); }
+    if (prev) { idx.utxos.delete(key); idx.byAddr.remove(prev.addr, key); addHistory(idx.history, prev.addr, tx.txid, height); }
   }
   for (const out of tx.vout) {
     const script = out.scriptPubKey.hex;
     if (out.scriptPubKey.type === 'nulldata') continue;
     const addr = addressPart(script);
-    idx.utxos.set(`${tx.txid}:${out.n}`, { script, addr, value: toBase(out.value), height });
+    const key = `${tx.txid}:${out.n}`;
+    idx.utxos.set(key, { script, addr, value: toBase(out.value), height });
+    idx.byAddr.add(addr, key);
     addHistory(idx.history, addr, tx.txid, height);
   }
 }
 
 function resetIndex() {
-  idx.height = -1; idx.hashes = []; idx.utxos.clear(); idx.history.clear();
+  idx.height = -1; idx.hashes = []; idx.blocks = []; idx.utxos.clear(); idx.byAddr.clear(); idx.history.clear();
 }
 
 async function syncBlocks() {
@@ -140,13 +145,14 @@ async function syncBlocks() {
     const block = await rpc('getblock', [hash, 2]);
     for (const tx of block.tx) indexTx(tx, h);
     idx.hashes[h] = hash;
+    idx.blocks[h] = { hash, time: block.time, txs: block.tx.length };
     idx.height = h;
   }
 }
 
 async function syncMempool() {
   const txids = await rpc('getrawmempool');
-  const outs = new Map(), spent = new Set(), history = new Map();
+  const outs = new Map(), byAddr = createScriptIndex(), spent = new Set(), history = new Map();
   const txs = [];
   for (const txid of txids) {
     try { txs.push(await rpc('getrawtransaction', [txid, 1])); } catch { /* left the mempool */ }
@@ -154,7 +160,9 @@ async function syncMempool() {
   for (const tx of txs) for (const out of tx.vout) {
     if (out.scriptPubKey.type === 'nulldata') continue;
     const addr = addressPart(out.scriptPubKey.hex);
-    outs.set(`${tx.txid}:${out.n}`, { script: out.scriptPubKey.hex, addr, value: toBase(out.value), height: null });
+    const key = `${tx.txid}:${out.n}`;
+    outs.set(key, { script: out.scriptPubKey.hex, addr, value: toBase(out.value), height: null });
+    byAddr.add(addr, key);
     addHistory(history, addr, tx.txid, null);
   }
   for (const tx of txs) for (const vin of tx.vin) {
@@ -163,7 +171,7 @@ async function syncMempool() {
     const prev = idx.utxos.get(key) || outs.get(key);
     if (prev) addHistory(history, prev.addr, tx.txid, null);
   }
-  idx.mempool = { outs, spent, history };
+  idx.mempool = { outs, byAddr, spent, history };
 }
 
 let syncing = false;
@@ -191,8 +199,11 @@ const TXID = /^[0-9a-f]{64}$/;
 
 function utxosOf(addr) {
   const list = [];
-  for (const [key, u] of [...idx.utxos, ...idx.mempool.outs]) {
-    if (u.addr !== addr || idx.mempool.spent.has(key)) continue;
+  // Only this script's outpoints (per-script index), not a scan of the whole UTXO set.
+  const keys = [...idx.byAddr.keys(addr), ...idx.mempool.byAddr.keys(addr)];
+  for (const key of keys) {
+    const u = idx.utxos.get(key) || idx.mempool.outs.get(key);
+    if (!u || idx.mempool.spent.has(key)) continue;
     const [txid, vout] = key.split(':');
     list.push({ txid, vout: Number(vout), value: u.value.toString(), script: u.script, height: u.height });
   }
@@ -244,8 +255,8 @@ async function chain() {
 
 const routes = [
   ['GET', /^\/api\/tip$/, async () => ({ height: idx.height, hash: idx.hashes[idx.height] ?? null, chain: await chain() })],
-  ['GET', /^\/api\/script\/([0-9a-f]+)\/utxos$/, async ([s]) => utxosOf(s)],
-  ['GET', /^\/api\/script\/([0-9a-f]+)\/history$/, async ([s]) => historyOf(s)],
+  ['GET', new RegExp(`^/api/script/([0-9a-f]{1,${SCRIPT_HEX_MAX}})/utxos$`), async ([s]) => utxosOf(s)],
+  ['GET', new RegExp(`^/api/script/([0-9a-f]{1,${SCRIPT_HEX_MAX}})/history$`), async ([s]) => historyOf(s)],
   ['GET', /^\/api\/tx\/([0-9a-f]{64})\/raw$/, async ([t]) => ({ hex: await rpc('getrawtransaction', [t, 0]) })],
   ['GET', /^\/api\/tx\/([0-9a-f]{64})$/, async ([t]) => rpc('getrawtransaction', [t, 1])],
   ['GET', /^\/api\/fee\/(\d{1,3})$/, async ([n]) => ({ rate: (await feeRate(Number(n))).toString() })],
@@ -271,20 +282,15 @@ const routes = [
   ['GET', /^\/api\/voice\/show\/([0-9a-f]{64})$/, async ([h]) => rpc('voice_show', [h])],
   ['GET', /^\/api\/voice\/verify\/([0-9a-f]{64})$/, async ([h]) => rpc('voice_verify', [h])],
   ['GET', /^\/api\/blocks$/, async (_, __, q) => {
-    const limit = Math.min(Number(q.get('limit') || 10), 50);
-    const out = [];
-    for (let h = idx.height; h >= 0 && out.length < limit; h--) {
-      const b = await rpc('getblockheader', [idx.hashes[h]]);
-      out.push({ height: h, hash: b.hash, time: b.time, txs: b.nTx });
-    }
-    return out;
+    // Served from the index: no node RPC per request, at most BLOCKS_MAX rows.
+    return latestBlocks(idx.blocks, idx.height, blocksLimit(q.get('limit') ?? undefined));
   }],
   ['GET', /^\/api\/block\/([0-9a-f]{64}|\d{1,9})$/, async ([id]) => {
     const hash = TXID.test(id) ? id : await rpc('getblockhash', [Number(id)]);
     const b = await rpc('getblock', [hash, 1]);
     return { height: b.height, hash: b.hash, time: b.time, prev: b.previousblockhash ?? null, next: b.nextblockhash ?? null, size: b.size, tx: b.tx };
   }],
-  ['GET', /^\/api\/address-script\/([0-9a-f]+)$/, async ([s]) => {
+  ['GET', new RegExp(`^/api/address-script/([0-9a-f]{1,${SCRIPT_HEX_MAX}})$`), async ([s]) => {
     const utxos = utxosOf(s);
     const balance = utxos.reduce((a, u) => a + BigInt(u.value), 0n);
     return { balance: balance.toString(), utxos, history: historyOf(s) };
@@ -333,13 +339,21 @@ const server = http.createServer(async (req, res) => {
     const m = url.pathname.match(re);
     if (!m || req.method !== method) continue;
     try {
-      if (!idx.ready && !url.pathname.startsWith('/api/tip')) throw new HttpError(503, 'index is starting');
-      let body;
+      // Size first, readiness second: an oversized POST is 413 even while the node is down.
+      // Declared size first (no read needed), then the streamed size (chunked bodies), then readiness.
+      const pre = preflight({ method, pathname: url.pathname, contentLength: req.headers['content-length'], ready: true });
+      if (pre) throw new HttpError(pre.status, pre.error);
+      let raw = '';
       if (method === 'POST') {
         const max = bodyLimit(url.pathname);
-        if (Number(req.headers['content-length'] || 0) > max) throw new HttpError(413, 'body too large');
-        let raw = '';
-        for await (const c of req) { raw += c; if (raw.length > max) throw new HttpError(413, 'body too large'); }
+        const chunks = []; let size = 0;
+        for await (const c of req) { size += c.length; if (size > max) throw new HttpError(413, 'body too large'); chunks.push(c); }
+        raw = Buffer.concat(chunks).toString('utf8');
+      }
+      const notReady = preflight({ method: 'GET', pathname: url.pathname, ready: idx.ready });
+      if (notReady) throw new HttpError(notReady.status, notReady.error);
+      let body;
+      if (method === 'POST') {
         try { body = raw ? JSON.parse(raw) : {}; } catch { throw new HttpError(400, 'invalid JSON'); }
       }
       return send(res, 200, await fn(m.slice(1), body, url.searchParams));

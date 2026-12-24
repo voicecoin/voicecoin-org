@@ -49,3 +49,14 @@ export function bodyLimit(pathname) {
 export function regtestAllowed(env, chain) {
   return env.VC_ENABLE_REGTEST === '1' && chain === 'regtest';
 }
+
+/**
+ * Checks that need no node, run before anything else so the answer does not depend on
+ * whether the index is up: an oversized POST gets 413 even while the node is down.
+ * Returns { status, error } to reject, or null to go on.
+ */
+export function preflight({ method, pathname, contentLength, ready }) {
+  if (method === 'POST' && Number(contentLength || 0) > bodyLimit(pathname)) return { status: 413, error: 'body too large' };
+  if (!ready && !pathname.startsWith('/api/tip')) return { status: 503, error: 'index is starting' };
+  return null;
+}
