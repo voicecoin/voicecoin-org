@@ -17,7 +17,7 @@ The gateway is a small read-only JSON API over voicecoind: the only write is
 2. Gateway (Node >= 20, built-ins only):
    ```
    git clone https://github.com/voicecoin/voicecoin-org && cd voicecoin-org
-   VC_RPC_URL=http://127.0.0.1:8643 VC_RPC_COOKIE=~/.voicecoin/.cookie \
+   VC_RPC_URL=http://127.0.0.1:9877 VC_RPC_COOKIE=<datadir>/.cookie \
    VC_ALLOWED_ORIGINS=https://www.voicecoin.org,https://voicecoin.org \
    npm run gateway            # listens on http://127.0.0.1:8787
    ```
