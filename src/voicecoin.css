@@ -178,3 +178,10 @@ a { color: var(--vc-accent); }
 
 /* phones and small tablets: no speech bubble (must stay after the .vc-bubble rules above) */
 @media (max-width: 980px) { .vc-bubble { display: none !important; } }
+
+/* QR codes: receive and scan */
+.receive-qr { display: flex; gap: 18px; align-items: flex-start; margin-top: 8px; }
+.receive-qr .qr { flex: none; border-radius: 8px; border: 1px solid var(--line, #e5e7eb); background: #fff; }
+.scan { display: grid; gap: 10px; }
+.scan-video { width: 100%; max-width: 360px; border-radius: 8px; background: #000; }
+@media (max-width: 560px) { .receive-qr { flex-direction: column; align-items: center; } }
