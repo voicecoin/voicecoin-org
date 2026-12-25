@@ -9,7 +9,9 @@ browser (keys stay here, signs locally)  ->  gateway (server/gateway.mjs, read-o
 ```
 
 - `src/core/`: wallet core vendored from `voicecoin-wallet` (keys, tx builder, name scripts,
-  voiceprint v2, encrypted vault). Commit in `src/core/VENDORED_FROM`.
+  voiceprint v2, encrypted vault). Commit in `src/core/VENDORED_FROM`. Never edit it here:
+  change `voicecoin-wallet`, then `npm run sync-core` (`-- --check` fails on local edits;
+  `-- --check --ref origin/master` fails when the site is behind the wallet). Unit tests: `npm test`.
 - `src/lib/gateway.ts`: the wallet `Backend` over the gateway.
 - `server/gateway.mjs`: JSON API over the node's RPC (whitelisted calls only; the only write
   is `sendrawtransaction` of a transaction the browser signed). Keeps its own script index

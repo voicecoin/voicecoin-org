@@ -1,0 +1,19 @@
+{
+  "note": "Made by scripts/make-wallet-fixture.ts from voicecoin-wallet; test key 32 x 0x03, never for funds.",
+  "wallet_commit": "54b2196d21a60156a0b39dd15a80ce5cd9bcd8ed",
+  "message_magic": "Voicecoin Signed Message:\n",
+  "signature_tag": "Voicecoin voiceprint v2",
+  "owner_script": "0014417d4be90d35363267b8f2afafc9531111c41ae4",
+  "signer_hash160": "417d4be90d35363267b8f2afafc9531111c41ae4",
+  "signed_message": {
+    "message": "I hold alice.voice",
+    "signature": "1f03e7825255ed1a968b7697fe4d3f6cf30d7976158bdde59399de7513ddf8112d3dd531c60030d2713c8875a3ad0b0add0ee6f4c7ebc14b78c1af695b9d33b4aa"
+  },
+  "voiceprint": {
+    "chain": "main",
+    "domain": "alice.voice",
+    "name": "vi:284b3802754c1e4bdca840f1191e0f2091a3a4d0f9e2c84e8405ecba3ab9127a",
+    "value": "564f49320201010b616c6963652e766f696365411fceb94b9e10f16effd8172d2759006d180ffc02ceb127b8093a4e50361c33a1cc2167f026714e3a54c6c1838530b478e5d71bc36748d0566b01f553baa70372ed7fb2d7fc21466b92b7dc01264b7097bce1062b50759cc1e60b30557aa1c6eb10355a7fa6cbf0153a5f86abd0f51a3f648bb0d5fa1f446990b5daff24496e95badf04294e739abfe4092e53789fc4e90e33587da4c9ee13385d84a9cef3183d6289aed3f81d42678eb3d8fd22476c93b8dd02274c7198bde2072c51769dc2e70c31567ba2c7ec11365b82a7ccf1163b6087acd1f61b40658cb1d6fb20456a91b6db00254a6f96bbe0052a4f749bc0e50a2f5479a0c5ea0f34597ea5caef14395e",
+    "expect": "SELF_PUBLISHED"
+  }
+}
