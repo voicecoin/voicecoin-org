@@ -9,7 +9,7 @@
 // from genesis, then follows new blocks and the mempool. That is fine for a young chain;
 // a public deployment should move to ElectrumX (Namecoin fork) when the chain grows.
 //
-// Env: VC_RPC_URL (default http://127.0.0.1:18643), VC_RPC_USER, VC_RPC_PASSWORD or
+// Env: VC_RPC_URL (default http://127.0.0.1:9677, the regtest RPC port), VC_RPC_USER, VC_RPC_PASSWORD or
 // VC_RPC_COOKIE (path to .cookie), PORT (default 8787), HOST (default 127.0.0.1).
 // Public: VC_ALLOWED_ORIGINS, VC_RATE_LIMIT (req/min/IP, default 120), VC_TRUST_PROXY=1.
 // Regtest only (VC_ENABLE_REGTEST=1 and node on regtest): POST /api/regtest/faucet and /api/regtest/mine, using the node wallet.
@@ -18,9 +18,9 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { parseOrigins, corsHeaders, createRateLimiter, clientIp, rateKey, bodyLimit, regtestAllowed, preflight, createTtlCache, NodeUnavailable, errorResponse } from './guards.mjs';
 import { createScriptIndex, SCRIPT_HEX_MAX, blocksLimit, latestBlocks } from './scriptindex.mjs';
-import { toBase, createIndex, applyBlock, rewindToCommonAncestor, ParentMismatch, heightLookup, outputEntry, addHistory } from './chainindex.mjs';
+import { toBase, createIndex, applyBlock, rewindToCommonAncestor, ParentMismatch, heightLookup, outputEntry, utxoJson, addHistory } from './chainindex.mjs';
 
-const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:18643';
+const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:9677';
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
 const POLL_MS = Number(process.env.POLL_MS || 1500);
@@ -139,8 +139,7 @@ function utxosOf(addr) {
   for (const key of keys) {
     const u = idx.utxos.get(key) || idx.mempool.outs.get(key);
     if (!u || idx.mempool.spent.has(key)) continue;
-    const [txid, vout] = key.split(':');
-    list.push({ txid, vout: Number(vout), value: u.value.toString(), script: u.script, height: u.height });
+    list.push(utxoJson(key, u));
   }
   return list;
 }

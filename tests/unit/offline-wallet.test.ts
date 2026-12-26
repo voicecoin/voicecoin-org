@@ -5,10 +5,11 @@ import fixture from './fixtures/wallet-signatures.json'
 import { NETWORKS } from '../../src/core/networks'
 import { Account } from '../../src/core/keys'
 import { Wallet } from '../../src/core/wallet'
-import { encodeP2PKH, encodeP2WPKH } from '../../src/core/address'
+import { addressToScript, encodeP2PKH, encodeP2WPKH } from '../../src/core/address'
+import { classify } from '../../src/core/script'
 import { hexToBytes } from '../../src/core/bytes'
 import { BackendError } from '../../src/core/backend'
-import { NEEDS_NODE, NoNodeBackend, addressHash, effectiveNetwork, isOffline, signMessageB64, verifyMessage, verifyVoiceprint, isNetworkId } from '../../src/lib/offline'
+import { NEEDS_NODE, NoNodeBackend, addressHash, messageSigningAddress, effectiveNetwork, isOffline, signMessageB64, verifyMessage, verifyVoiceprint, isNetworkId } from '../../src/lib/offline'
 
 const PHRASE = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 
@@ -62,6 +63,16 @@ describe('message sign / verify offline', () => {
     expect(verifyMessage(acct.key(0, 1).address, 'hello voicecoin', sig, NETWORKS.main).ok).toBe(false)
     expect(verifyMessage(k.address, 'hello voicecoin', sig, NETWORKS.test)).toMatchObject({ ok: false, reason: /Testnet/ })
     expect(verifyMessage(k.address, 'hello voicecoin', '***', NETWORKS.main).ok).toBe(false)
+  })
+  it('signs for the P2PKH address, the only type voicecoind verifymessage accepts', () => {
+    for (const [net, re] of [[NETWORKS.main, /^v/], [NETWORKS.test, /^[1-9A-HJ-NP-Za-km-z]/], [NETWORKS.regtest, /^[mn]/]] as const) {
+      const kk = Account.fromMnemonic(PHRASE, net).key(0, 0)
+      const signer = messageSigningAddress(kk)
+      expect(signer).toBe(kk.legacyAddress)
+      expect(signer).toMatch(re)
+      expect(signer.startsWith(net.bech32Hrp + '1')).toBe(false) // never bech32
+      expect(classify(addressToScript(signer, net)).kind).toBe('p2pkh')
+    }
   })
   it('verifies the message signed by voicecoin-wallet (hex signature accepted too)', () => {
     const addr = encodeP2WPKH(hexToBytes(fixture.signer_hash160), NETWORKS.main)

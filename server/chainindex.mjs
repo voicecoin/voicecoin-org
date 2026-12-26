@@ -62,7 +62,7 @@ export function createIndex() {
     hashes: [], // height -> block hash
     blocks: [], // height -> { hash, time, txs } for /api/blocks without RPC
     undo: new Map(), // height -> { spends, created, hist } for the last UNDO_DEPTH blocks (reorg rollback)
-    utxos: new Map(), // "txid:vout" -> { script, addr, value, height }
+    utxos: new Map(), // "txid:vout" -> { script, addr, value, height, coinbase }
     byAddr: createScriptIndex(), // addr -> Set("txid:vout") of confirmed utxos
     history: new Map(), // addr -> Map(txid -> height)
     mempool: { outs: new Map(), byAddr: createScriptIndex(), spent: new Set(), history: new Map() },
@@ -80,11 +80,29 @@ export function addHistory(map, addr, txid, height) {
   m.set(txid, height);
 }
 
-/** One output -> index entry, or null for nulldata. Never throws on odd scripts. */
-export function outputEntry(out, height) {
+/** True for a coinbase transaction (getblock verbosity 2 / getrawtransaction verbose). */
+export const isCoinbaseTx = (tx) => Array.isArray(tx?.vin) && tx.vin.length > 0 && tx.vin[0]?.coinbase !== undefined;
+
+/**
+ * One output -> index entry, or null for nulldata. Never throws on odd scripts.
+ * `coinbase` lets the wallet skip immature coinbase outputs (COINBASE_MATURITY); `height` is
+ * null for a mempool output.
+ */
+export function outputEntry(out, height, coinbase = false) {
   if (out?.scriptPubKey?.type === 'nulldata') return null;
   const script = String(out?.scriptPubKey?.hex ?? '');
-  return { script, addr: addressPart(script), value: toBase(out.value), height };
+  return { script, addr: addressPart(script), value: toBase(out.value), height, coinbase: coinbase === true };
+}
+
+/**
+ * The public UTXO shape (GET /api/script/<hex>/utxos): `coinbase` always, `height` only when
+ * confirmed (absent for a mempool output).
+ */
+export function utxoJson(key, u) {
+  const i = key.lastIndexOf(':');
+  const o = { txid: key.slice(0, i), vout: Number(key.slice(i + 1)), value: u.value.toString(), script: u.script, coinbase: u.coinbase === true };
+  if (typeof u.height === 'number') o.height = u.height;
+  return o;
 }
 
 /** JSON-RPC code of getblockhash for a height above the node's tip ("Block height out of range"). */
@@ -134,8 +152,9 @@ export function applyBlock(idx, block, h, hash) {
       const prev = idx.utxos.get(key);
       if (prev && !spentKeys.has(key)) { spentKeys.add(key); spends.push({ key, prev }); hist.push([prev.addr, tx.txid]); }
     }
+    const cb = isCoinbaseTx(tx);
     for (const out of tx.vout) {
-      const e = outputEntry(out, h);
+      const e = outputEntry(out, h, cb);
       if (!e) continue;
       created.set(`${tx.txid}:${out.n}`, e);
       hist.push([e.addr, tx.txid]);

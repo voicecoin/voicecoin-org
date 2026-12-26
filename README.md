@@ -20,10 +20,13 @@ browser (keys stay here, signs locally)  ->  gateway (server/gateway.mjs, read-o
 
 ## Run it on regtest
 
+The node's regtest RPC port is 9677 (`chainparamsbase.cpp`), which is also the gateway's
+`VC_RPC_URL` default.
+
 ```sh
-voicecoind -regtest -txindex -rpcuser=u -rpcpassword=p -rpcport=18643 -fallbackfee=0.001
-voicecoin-cli -regtest -rpcport=18643 -rpcuser=u -rpcpassword=p createwallet faucet
-voicecoin-cli -regtest -rpcport=18643 -rpcuser=u -rpcpassword=p -generate 110
+voicecoind -regtest -txindex -rpcuser=u -rpcpassword=p -fallbackfee=0.001
+voicecoin-cli -regtest -rpcuser=u -rpcpassword=p createwallet faucet
+voicecoin-cli -regtest -rpcuser=u -rpcpassword=p -generate 110
 
 npm install
 PORT=8788 VC_RPC_USER=u VC_RPC_PASSWORD=p VC_FAUCET_WALLET=faucet VC_ENABLE_REGTEST=1 \

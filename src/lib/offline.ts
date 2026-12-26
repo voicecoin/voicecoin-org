@@ -72,6 +72,16 @@ export function signMessageB64(message: string, priv: Uint8Array): string {
   return base64.encode(signMessage(message, priv))
 }
 
+/**
+ * The address a signed message is shown and checked against. voicecoind's verifymessage
+ * (common/signmessage.cpp) only accepts P2PKH, so the wallet signs for the receive key's
+ * legacy address ('v...' on mainnet): the same key as the bech32 receive address, and the
+ * (address, message, signature) triple then verifies in voicecoin-qt and voicecoin-cli too.
+ */
+export function messageSigningAddress(key: { legacyAddress: string }): string {
+  return key.legacyAddress
+}
+
 export type VerifyResult = { ok: true } | { ok: false; reason: string }
 
 export function verifyMessage(address: string, message: string, signature: string, net: Network): VerifyResult {
