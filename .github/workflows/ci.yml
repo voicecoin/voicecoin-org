@@ -1,0 +1,42 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc -b
+      - name: Build
+        run: npx vite build
+      - name: Unit tests
+        run: npm test
+  core-drift:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: voicecoin/voicecoin-wallet
+          path: voicecoin-wallet
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: src/core matches voicecoin-wallet origin/master (warning only)
+        run: |
+          if ! node scripts/sync-core.mjs --check --ref origin/master --wallet voicecoin-wallet; then
+            echo "::warning::src/core drifted from voicecoin-wallet origin/master; run npm run sync-core"
+            exit 1
+          fi
