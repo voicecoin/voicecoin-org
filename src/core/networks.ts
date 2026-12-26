@@ -53,8 +53,31 @@ export const MAX_NAME_LENGTH = 255;
 export const MAX_VALUE_LENGTH = 520;
 /** Dust threshold for P2WPKH change, in base units. TODO(gavin): confirm relay dust policy. */
 export const DUST_LIMIT = 294n;
-/** Minimum relay fee rate in base units per vbyte. TODO(gavin): confirm. */
-export const MIN_FEE_RATE = 1n;
+/**
+ * Minimum relay fee rate in base units per vbyte: the node's DEFAULT_MIN_RELAY_TX_FEE
+ * (src/policy/policy.h, COIN / 1000 per kvB = 100 per vB). Below it the node does not relay
+ * the transaction, so the wallet never builds one (Gavin, node parity 2026-12-25).
+ */
+export const MIN_FEE_RATE = 100n;
+/**
+ * A coinbase output can be spent only once it has this many confirmations
+ * (src/consensus/consensus.h COINBASE_MATURITY; the node checks spendHeight - height >= 100).
+ */
+export const COINBASE_MATURITY = 100;
+
+/**
+ * Highest fee rate the wallet signs, base units per vbyte. Same as Bitcoin Core's default
+ * -maxfeerate (0.10 coin/kvB = 10 000 units/vB), the limit sendrawtransaction applies, and
+ * 100x the 100 units/vB relay floor. Fee rates come from the backend, which may be hostile:
+ * above this the builder refuses, so change can never be burnt as fee by a bad quote.
+ */
+export const MAX_FEE_RATE = 10_000n;
+/** A fee above this (0.1 VC) needs an explicit second confirmation (Draft.highFee). */
+export const HIGH_FEE_ABS = COIN / 10n;
+/** A fee above this percentage of the amount sent needs a second confirmation... */
+export const HIGH_FEE_PCT = 5n;
+/** ...once it is also above 0.001 VC, so normal name operations (0.01 VC locked, ~0.0003 VC fee) pass. */
+export const HIGH_FEE_PCT_FLOOR = COIN / 1000n;
 /**
  * signmessage magic, as src/common/signmessage.cpp on the node branch
  * agi/agi-voicecoin-satoshi/simplify-2026-12-21 (Satoshi, 2026-12-22: nothing is

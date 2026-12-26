@@ -17,7 +17,10 @@ import {
   buildNameUpdate,
   buildSubdomainFirstUpdate,
   isNameCoin,
+  isImmature,
   BuildError,
+  acceptHighFee,
+  checkFeeRate,
   type Draft,
   type WalletCoin,
 } from './builder';
@@ -67,6 +70,8 @@ export interface Balance {
   unconfirmed: bigint;
   /** Coins locked in name outputs (NAME_LOCKED_AMOUNT each). */
   lockedInNames: bigint;
+  /** Block rewards with fewer than COINBASE_MATURITY confirmations: shown, not spendable, not in `confirmed`. */
+  immature: bigint;
 }
 
 export interface VoiceIDView {
@@ -229,18 +234,19 @@ export class Wallet {
   /* ---------------- balances and addresses ---------------- */
 
   get balance(): Balance {
-    const b: Balance = { confirmed: 0n, unconfirmed: 0n, lockedInNames: 0n };
+    const b: Balance = { confirmed: 0n, unconfirmed: 0n, lockedInNames: 0n, immature: 0n };
     for (const c of this.coins) {
       if (isNameCoin(c)) b.lockedInNames += c.value;
+      else if (isImmature(c, this.tip)) b.immature += c.value;
       else if (c.height === null) b.unconfirmed += c.value;
       else b.confirmed += c.value;
     }
     return b;
   }
 
-  /** Coins that may be spent as money: never name outputs. Own unconfirmed change is allowed. */
+  /** Coins that may be spent as money: never name outputs, never immature block rewards. Own unconfirmed change is allowed. */
   get spendable(): WalletCoin[] {
-    return this.coins.filter((c) => !isNameCoin(c));
+    return this.coins.filter((c) => !isNameCoin(c) && !isImmature(c, this.tip));
   }
 
   private firstUnused(chain: 0 | 1, skip = 0): DerivedKey {
@@ -266,7 +272,7 @@ export class Wallet {
   private signer = (ref: { chain: 0 | 1; index: number }) => this.account.privateKey(ref.chain, ref.index);
 
   async feeRates(): Promise<{ slow: bigint; normal: bigint; fast: bigint }> {
-    const [slow, normal, fast] = await Promise.all([12, 6, 2].map((t) => this.backend.estimateFeeRate(t)));
+    const [slow, normal, fast] = (await Promise.all([12, 6, 2].map((t) => this.backend.estimateFeeRate(t)))).map(checkFeeRate);
     return { slow, normal, fast };
   }
 
@@ -288,6 +294,7 @@ export class Wallet {
   }
 
   async broadcast(d: Draft): Promise<string> {
+    if (d.highFee && !d.highFeeAccepted) throw new BuildError(`${d.highFee} Confirm the fee explicitly before sending.`);
     const id = await this.backend.broadcast(d.raw);
     for (const c of d.inputs) this.used.add(`${c.keyRef.chain}/${c.keyRef.index}`);
     await this.sync();
@@ -502,7 +509,8 @@ export class Wallet {
   prepareVoiceprint(template: Uint8Array, domain: string, mark: Mark | boolean): { name: string; value: Uint8Array; signed: boolean; inscription: Inscription } {
     const m: Mark = mark === true ? 'self' : mark === false ? 'none' : mark;
     const { domain: d, domainKey } = this.domainKey(domain);
-    const r = buildInscription({ chain: this.net.chain, embedding: template, domain: d, domainKey, selfPublished: m === 'self' && !!domainKey, permission: m === 'permission' && !!domainKey });
+    // Unheld domain: unsigned, so no domain either (the node refuses a domain without a signature).
+    const r = buildInscription({ chain: this.net.chain, embedding: template, domain: domainKey ? d : '', domainKey, selfPublished: m === 'self' && !!domainKey, permission: m === 'permission' && !!domainKey });
     return { ...r, signed: !!domainKey };
   }
 
@@ -543,11 +551,11 @@ export class Wallet {
   }
 
   /** Commits every part, one transaction each; each salt is saved before its broadcast. */
-  async commitParts(parts: Built3[], feeRate: bigint, labelOf: (i: number) => string): Promise<string[]> {
+  async commitParts(parts: Built3[], feeRate: bigint, labelOf: (i: number) => string, opts: { acceptHighFee?: boolean } = {}): Promise<string[]> {
     const ids: string[] = [];
     for (const [i, p] of parts.entries()) {
       const { draft, pending } = await this.draftRegister(p.name, p.value, feeRate, 'voiceprint');
-      ids.push(await this.commitRegister(draft, { ...pending, label: labelOf(i) }));
+      ids.push(await this.commitRegister(opts.acceptHighFee ? acceptHighFee(draft) : draft, { ...pending, label: labelOf(i) }));
     }
     return ids;
   }
