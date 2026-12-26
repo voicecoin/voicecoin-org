@@ -9,6 +9,8 @@ import { parseDomain } from '../core/names'
 import { useWallet } from '../state/wallet'
 import { Review } from './Review'
 import { Alert, Mono, Spinner, VC, useAction } from './ui'
+import { readVoiceID } from '../lib/voiceid'
+import { TEMPLATE_BYTES, shownAttribution, templateSizeError } from '../lib/voiceprint-ui'
 
 // Publishing a voiceprint from a name you hold, in three transactions:
 //   1. reserve vi:<hash> (name_new), 2. publish it after 12 blocks (name_firstupdate),
@@ -39,23 +41,25 @@ export function VoiceprintRecord({ domain }: { domain: string }) {
   const [view, setView] = useState<VoiceIDView | null>(null)
   const [err, setErr] = useState('')
   const wallet = w.wallet
+  // No wallet open: the same check, read-only through the connected node.
+  const reader = !wallet && w.backend && w.online ? w.backend : null
   useEffect(() => {
-    if (!wallet) return
+    if (!wallet && !reader) return
     let live = true
-    wallet.voiceID(domain).then((v) => { if (live) { setView(v); setErr('') } }).catch((e) => live && setErr((e as Error).message))
+    const look = wallet ? wallet.voiceID(domain) : readVoiceID(reader!, reader!.network, domain)
+    look.then((v) => { if (live) { setView(v); setErr('') } }).catch((e) => live && setErr((e as Error).message))
     return () => { live = false }
-  }, [wallet, domain, w.tip, w.version])
-  if (!wallet) return null
+  }, [wallet, reader, domain, w.tip, w.version])
+  if (!wallet && !reader) return null
   if (err) return <Alert kind="warn">{err}</Alert>
   if (!view?.vi) return null
-  const vp = view.voiceprint
+  const shown = shownAttribution(view)
   return (
     <div className="panel" data-testid="vp-record">
       <h3><AudioLines size={16} /> Voiceprint</h3>
       <div className="line"><span className="k">Inscription</span><Mono value={`vi:${view.vi}`} n={10} /></div>
       {view.error && <Alert kind="warn">{view.error}</Alert>}
-      {vp && <p data-testid="vp-attribution" data-attribution={vp.attribution}>{attributionText(vp.attribution, view.domain)}</p>}
-      {view.inscription?.attribution && <p data-testid="vp-attribution" data-attribution={view.inscription.attribution}>{attributionText(view.inscription.attribution, view.domain)}</p>}
+      {shown && <p data-testid="vp-attribution" data-attribution={shown}>{attributionText(shown, view.domain)}</p>}
       <p className="faint small">Checked in this browser against the name's current holder. Voicecoin does not judge whose voice this is.</p>
       <Link to={`/voiceid/${domain}`} className="small">VoiceID lookup</Link>
     </div>
@@ -71,6 +75,7 @@ export function VoiceprintPanel({ domain }: { domain: string }) {
   const [open, setOpen] = useState(false)
   const [template, setTemplate] = useState<Uint8Array | null>(null)
   const [fileErr, setFileErr] = useState('')
+  const [fileKey, setFileKey] = useState(0) // bumped to remount the file input, which clears it
   const [acks, setAcks] = useState<boolean[]>(ACKS.map(() => false))
   const [mark, setMark] = useState<Mark | null>(null)
   const pendingRef = useRef<PendingName | null>(null) // made in step 1's preview, saved on broadcast
@@ -93,11 +98,14 @@ export function VoiceprintPanel({ domain }: { domain: string }) {
     setDraft({ d: await make(fee.normal), label, go })
   })
 
-  const reset = () => { setOpen(false); setTemplate(null); setAcks(ACKS.map(() => false)); setMark(null); setFileErr('') }
+  const clearFile = () => { setTemplate(null); setFileErr(''); setFileKey((k) => k + 1) }
+  const reset = () => { setOpen(false); clearFile(); setAcks(ACKS.map(() => false)); setMark(null) }
 
   const onFile = async (f: File | undefined) => {
     setTemplate(null); setFileErr('')
     if (!f) return
+    const sizeErr = templateSizeError(f.size) // before reading: a large file is never loaded
+    if (sizeErr) { setFileErr(sizeErr); return }
     const bytes = new Uint8Array(await f.arrayBuffer())
     try { checkEmbedding(modelForTemplate(bytes), bytes); setTemplate(bytes) } catch (e) { setFileErr((e as Error).message) }
   }
@@ -109,7 +117,7 @@ export function VoiceprintPanel({ domain }: { domain: string }) {
       <h3><AudioLines size={16} /> Voiceprint</h3>
 
       {draft ? (
-        <Review draft={draft.d} label={draft.label} busy={a.busy} onCancel={() => setDraft(null)} onConfirm={() => a.run(async () => {
+        <Review draft={draft.d} label={draft.label} busy={a.busy} onCancel={() => { setDraft(null); clearFile() }} onConfirm={() => a.run(async () => {
           await draft.go(draft.d)
           setDraft(null)
           reset()
@@ -145,8 +153,9 @@ export function VoiceprintPanel({ domain }: { domain: string }) {
           ) : (
             <div className="stack" role="group" aria-label="Consent">
               <label className="small muted" htmlFor="vp-file">Template file</label>
-              <input id="vp-file" type="file" data-testid="vp-file" onChange={(e) => onFile(e.target.files?.[0])} />
-              <p className="faint small">A precomputed template (192 bytes, ECAPA-TDNN int8). This site does not compute voiceprints.</p>
+              <input key={fileKey} id="vp-file" type="file" data-testid="vp-file" onChange={(e) => onFile(e.target.files?.[0])} />
+              <p className="faint small">A precomputed template ({TEMPLATE_BYTES} bytes, ECAPA-TDNN int8). This site does not compute voiceprints.</p>
+              {template && <p className="faint small" data-testid="vp-file-ok">Template checked: {template.length} bytes.</p>}
               {fileErr && <Alert>{fileErr}</Alert>}
 
               <h4 style={{ margin: '12px 0 0' }}>Before you publish</h4>

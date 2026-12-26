@@ -20,7 +20,7 @@ function template(seed: number): Buffer {
 
 test.skip(!process.env.OWN_GATEWAY, 'needs OWN_GATEWAY (regtest node + gateway)')
 
-test('publish a voiceprint and show it on your name', async ({ page }) => {
+test('publish a voiceprint and show it on your name', async ({ page, browser }) => {
   test.setTimeout(240_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -58,12 +58,22 @@ test('publish a voiceprint and show it on your name', async ({ page }) => {
   await panel.getByTestId('vp-start').click()
   await panel.getByTestId('vp-file').setInputFiles({ name: 'voice.tpl', mimeType: 'application/octet-stream', buffer: Buffer.from([1, 2, 3]) })
   await expect(panel.getByRole('alert')).toBeVisible() // a bad file is refused
+  await panel.getByTestId('vp-file').setInputFiles({ name: 'voice.tpl', mimeType: 'application/octet-stream', buffer: Buffer.concat([template(1), template(2)]) })
+  await expect(panel.getByRole('alert')).toContainText('exactly 192 bytes') // fp16-sized 384 B too, by size
   await panel.getByTestId('vp-file').setInputFiles({ name: 'voice.tpl', mimeType: 'application/octet-stream', buffer: template(Date.now() % 997) })
   await expect(panel.getByTestId('vp-reserve')).toBeDisabled()
   for (let i = 0; i < 4; i++) await panel.getByTestId(`vp-ack-${i}`).check()
   await expect(panel.getByTestId('vp-reserve')).toBeDisabled() // still needs "whose voice"
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-consent.png'), fullPage: true })
   await panel.getByTestId('vp-self').check()
+  // Cancel on the review clears the chosen file: Reserve needs a new one
+  await panel.getByTestId('vp-reserve').click()
+  await expect(panel.getByTestId('review')).toBeVisible()
+  await panel.getByTestId('review').getByRole('button', { name: 'Cancel' }).click()
+  await expect(panel.getByTestId('vp-file-ok')).toHaveCount(0)
+  await expect(panel.getByTestId('vp-reserve')).toBeDisabled()
+  await panel.getByTestId('vp-file').setInputFiles({ name: 'voice.tpl', mimeType: 'application/octet-stream', buffer: template(Date.now() % 997) })
+  await expect(panel.getByTestId('vp-file-ok')).toBeVisible()
   await panel.getByTestId('vp-reserve').click()
   await page.getByTestId('confirm').click()
   await expect(panel.getByTestId('vp-pending')).toBeVisible()
@@ -83,6 +93,7 @@ test('publish a voiceprint and show it on your name', async ({ page }) => {
 
   const rec = page.getByTestId('vp-record')
   await expect(rec).toBeVisible()
+  await expect(rec.getByTestId('vp-attribution')).toHaveCount(1) // one attribution line, not two
   await expect(rec.getByTestId('vp-attribution')).toHaveAttribute('data-attribution', 'SELF_PUBLISHED')
   await expect(rec.getByTestId('vp-attribution')).toContainText(`Signed by the current holder of ${domain}, who declared it is their own voice.`)
   await expect(panel.getByTestId('vp-link')).toHaveCount(0)
@@ -95,6 +106,22 @@ test('publish a voiceprint and show it on your name', async ({ page }) => {
   expect(vi).toBeTruthy()
   const ins = await page.request.get(`${GW}/api/name/${encodeURIComponent(`vi:${vi}`)}`)
   expect(ins.ok()).toBe(true)
+
+  // A visitor with no wallet (fresh browser, only the node set on /node) sees the same check.
+  const visitor = await (await browser.newContext()).newPage()
+  const vErrors: string[] = []
+  visitor.on('pageerror', (e) => vErrors.push(e.message))
+  await visitor.goto('/node')
+  await visitor.getByTestId('gateway-url').fill(GW)
+  await visitor.getByRole('button', { name: 'Connect' }).click()
+  await expect(visitor.getByTestId('net-pill')).toContainText('Regtest')
+  await visitor.evaluate((p) => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')) }, `/name/${domain}`)
+  const vrec = visitor.getByTestId('vp-record')
+  await expect(vrec.getByTestId('vp-attribution')).toHaveAttribute('data-attribution', 'SELF_PUBLISHED')
+  await expect(vrec.getByTestId('vp-attribution')).toContainText(`Signed by the current holder of ${domain}, who declared it is their own voice.`)
+  await expect(visitor.getByTestId('vp-start')).toHaveCount(0) // publishing stays with the holder
+  if (process.env.SHOT_VISITOR) await visitor.screenshot({ path: process.env.SHOT_VISITOR, fullPage: true })
+  expect(vErrors).toEqual([])
 
   expect(errors).toEqual([])
 })
