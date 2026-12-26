@@ -1,3 +1,3 @@
-54b2196
-Synced by `npm run sync-core` from voicecoin-wallet 54b2196d21a60156a0b39dd15a80ce5cd9bcd8ed (2026-12-22 Merge pull request #3 from voicecoin/agi/agi-frontend/inscriptions-2026-12-22).
+d760df6
+Synced by `npm run sync-core` from voicecoin-wallet d760df6b2fc93a1f801913e46d7d6d42e7290c38 (2026-12-25 Core: node parity (coinbase maturity, v2 domain+sig, bech32 case, 100/vB floor)).
 Do not edit src/core here: change voicecoin-wallet, then sync. `npm run sync-core -- --check` fails on local edits.

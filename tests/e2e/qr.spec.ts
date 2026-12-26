@@ -16,7 +16,7 @@ test('receive shows a QR; send scans it and fills address and amount', async ({ 
     const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(b) })
     if (p === '/tip') return json({ chain: 'main', height: 100, hash: '00'.repeat(32) })
     if (p.startsWith('/script/')) return json([])
-    if (p.startsWith('/fee/')) return json({ rate: '1' })
+    if (p.startsWith('/fee/')) return json({ rate: '100' })
     if (p.startsWith('/name/')) return route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":"not found"}' })
     return json({})
   })

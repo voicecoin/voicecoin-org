@@ -65,7 +65,7 @@ function CreateWallet() {
             {phrase && !isValidMnemonic(mnemonic) && <div className="field-error">Not a valid recovery phrase.</div>}
           </>
         )}
-        <p className="hint" style={{ marginTop: 16 }} data-testid="risk-note">No one from Voicecoin will ever ask for your recovery phrase or private key. A browser wallet is for small amounts: do not keep large amounts in it.</p>
+        <p className="hint" style={{ marginTop: 16 }} data-testid="risk-note">Test coins have no value. Official sites: www.voicecoin.org and www.voiceweb.org only. No one from Voicecoin will ever ask for your recovery phrase or private key. A browser wallet is for small amounts: do not keep large amounts in it.</p>
         <h3 style={{ marginTop: 24 }}>Passphrase for this device</h3>
         <p className="hint">Encrypts the wallet in this browser. At least {MIN_PASSPHRASE} characters.</p>
         <div className="stack">
@@ -121,7 +121,7 @@ function WalletHome() {
           <button className="btn sm" onClick={w.lock} data-testid="lock"><Lock size={14} /> Lock</button>
         </div>
       </div>
-      <p className="faint small" data-testid="risk-note-home">Do not keep large amounts in a browser wallet. No one from Voicecoin will ever ask for your recovery phrase or private key.</p>
+      <p className="faint small" data-testid="risk-note-home">Test coins have no value. Official sites: www.voicecoin.org and www.voiceweb.org only. Do not keep large amounts in a browser wallet. No one from Voicecoin will ever ask for your recovery phrase or private key.</p>
       {w.error && <Alert kind="warn">{w.error}</Alert>}
       <GatewayLine />
       <div className="two-col">
@@ -133,6 +133,7 @@ function WalletHome() {
             ) : (<>
               <div style={{ fontSize: 34, fontWeight: 800 }} data-testid="balance">{VC(b.confirmed)}</div>
               <div className="small muted">{b.unconfirmed ? `+ ${VC(b.unconfirmed)} unconfirmed · ` : ''}<span data-testid="locked">{VC(b.lockedInNames)}</span> locked in names</div>
+              {b.immature > 0n && <div className="small muted" data-testid="immature">+ {VC(b.immature)} immature block rewards, not spendable until 100 confirmations</div>}
             </>)}
             <h3 style={{ marginTop: 18 }}>Receive</h3>
             <ReceiveQr address={key.address} />
