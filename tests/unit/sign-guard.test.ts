@@ -3,7 +3,9 @@
 // "Voicecoin voiceprint ..." text would hold a usable attestation. The panel refuses any
 // message that, after normalisation, starts with "Voicecoin voiceprint". One case per bypass.
 import { describe, expect, it } from 'vitest'
-import { SIGNATURE_TAG } from '../../src/core/voiceprint'
+import { SIGNATURE_TAG, signatureMessage } from '../../src/core/voiceprint'
+import { SIGNATURE_TAG3, signatureMessage3 } from '../../src/core/inscription3'
+import { signMessageB64 } from '../../src/lib/offline'
 import { isReservedMessage, signUserMessage, ReservedMessageError } from '../../src/lib/signguard'
 
 const PRIV = new Uint8Array(32).fill(7)
@@ -23,11 +25,17 @@ describe('sign-message panel refuses voiceprint attestation text', () => {
     ['fullwidth', '\uFF36\uFF4F\uFF49\uFF43\uFF45\uFF43\uFF4F\uFF49\uFF4E voiceprint v2'],
     ['NBSP between words', 'Voicecoin\u00A0voiceprint v2'],
     ['several spaces between words', 'Voicecoin   voiceprint'],
+    ['real v2 attestation message', signatureMessage('main', '00'.repeat(32), 'alice.voice', 1)],
+    ['the v3 tag', SIGNATURE_TAG3],
+    ['real v3 attestation message', signatureMessage3('main', '00'.repeat(32), 'alice.voice', 1)],
+    ['v3 prefix, case and ZWSP', '\u200Bvoicecoin INSCRIPTION'],
   ]
   for (const [label, msg] of refused) {
     it(`refuses: ${label}`, () => {
       expect(isReservedMessage(msg)).toBe(true)
       expect(() => signUserMessage(msg, PRIV)).toThrow(ReservedMessageError)
+      // The exported low-level signer is guarded too: no caller can bypass the check.
+      expect(() => signMessageB64(msg, PRIV)).toThrow(ReservedMessageError)
     })
   }
   const allowed = ['I hold this address', 'Voicecoin', 'Voicecoin is great', 'My voiceprint is on Voicecoin', '']

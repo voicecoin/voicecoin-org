@@ -27,7 +27,7 @@ test('risk notes show on the default network: create, home, download', async ({ 
   await expect(page.getByTestId('network')).toHaveCount(0) // home has no selector; still the default
   await expect(page.getByTestId('risk-note-home')).toContainText(NOTE)
   await page.goto('/download')
-  await expect(page.getByTestId('download-risk')).toContainText('Test coins have no value.')
+  await expect(page.getByTestId('download-risk')).toContainText(NOTE)
 })
 
 test('sign panel refuses voiceprint attestation text, signs ordinary text', async ({ page }) => {
@@ -77,5 +77,6 @@ test('immature block reward is shown apart, not in the spendable balance', async
   await expect(page.getByTestId('balance')).toHaveText(/^1\.5 VC$/)
   await expect(page.getByTestId('immature')).toContainText('50 VC')
   await expect(page.getByTestId('immature')).toContainText('immature')
+  await expect(page.getByTestId('immature')).toContainText('spendable here at 100 confirmations; Voicecoin Qt shows them at 101')
   expect(errors).toEqual([])
 })

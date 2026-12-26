@@ -133,7 +133,7 @@ function WalletHome() {
             ) : (<>
               <div style={{ fontSize: 34, fontWeight: 800 }} data-testid="balance">{VC(b.confirmed)}</div>
               <div className="small muted">{b.unconfirmed ? `+ ${VC(b.unconfirmed)} unconfirmed · ` : ''}<span data-testid="locked">{VC(b.lockedInNames)}</span> locked in names</div>
-              {b.immature > 0n && <div className="small muted" data-testid="immature">+ {VC(b.immature)} immature block rewards, not spendable until 100 confirmations</div>}
+              {b.immature > 0n && <div className="small muted" data-testid="immature">+ {VC(b.immature)} immature block rewards: spendable here at 100 confirmations; Voicecoin Qt shows them at 101</div>}
             </>)}
             <h3 style={{ marginTop: 18 }}>Receive</h3>
             <ReceiveQr address={key.address} />

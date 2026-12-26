@@ -30,7 +30,7 @@ VC_RPC_URL=http://127.0.0.1:9877 VC_RPC_COOKIE=<datadir>/.cookie \\
       </div>
       <div className="panel">
         <h3>The web wallet</h3>
-        <p className="hint">Keys stay in this browser. To see balances and register .voice names it talks to a Voicecoin node: run the gateway next to your own node and enter its address on the <Link to="/node">Node</Link> page. <span data-testid="download-risk">Test coins have no value.</span> Do not keep large amounts in a browser wallet. No one from Voicecoin will ever ask for your recovery phrase or private key.</p>
+        <p className="hint">Keys stay in this browser. To see balances and register .voice names it talks to a Voicecoin node: run the gateway next to your own node and enter its address on the <Link to="/node">Node</Link> page. <span data-testid="download-risk">Test coins have no value. Official sites: www.voicecoin.org and www.voiceweb.org only.</span> Do not keep large amounts in a browser wallet. No one from Voicecoin will ever ask for your recovery phrase or private key.</p>
         <Link className="pill" to="/wallet">Open the web wallet</Link>
       </div>
     </div>

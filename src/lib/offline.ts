@@ -7,7 +7,8 @@ import { NETWORKS, type Network, type NetworkId } from '../core/networks'
 import { addressToScript } from '../core/address'
 import { classify } from '../core/script'
 import { equalBytes, hexToBytes } from '../core/bytes'
-import { recoverSigner, signMessage } from '../core/message'
+import { recoverSigner } from '../core/message'
+import { signUserMessage } from './signguard'
 import { attribute, hashTemplate, parseInscription, voiceprintName } from '../core/voiceprint'
 
 /* ---------- network choice ---------- */
@@ -68,9 +69,8 @@ export function addressHash(address: string, net: Network): Uint8Array | null {
   try { return classify(addressToScript(address.trim(), net)).hash ?? null } catch { return null }
 }
 
-export function signMessageB64(message: string, priv: Uint8Array): string {
-  return base64.encode(signMessage(message, priv))
-}
+/** Sign a message, base64. Guarded: refuses attestation-like text (see signguard.ts). */
+export const signMessageB64 = signUserMessage
 
 /**
  * The address a signed message is shown and checked against. voicecoind's verifymessage
