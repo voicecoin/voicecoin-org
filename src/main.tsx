@@ -16,6 +16,7 @@ import { Download } from './pages/Download'
 import { Mining } from './pages/Mining'
 import { NeedsNode, NodePage } from './components/NeedsNode'
 import { VerifyPage } from './components/SignVerify'
+import { LangProvider, useT } from './i18n'
 
 function ScrollTop() {
   const { pathname } = useLocation()
@@ -24,11 +25,13 @@ function ScrollTop() {
 }
 
 function NotFound() {
-  return <div className="page container"><div className="panel"><h3>Page not found</h3><Link to="/" className="btn">Home</Link></div></div>
+  const t = useT()
+  return <div className="page container"><div className="panel"><h3>{t('Page not found')}</h3><Link to="/" className="btn">{t('Home')}</Link></div></div>
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <LangProvider>
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <WalletProvider>
         <ScrollTop />
@@ -53,5 +56,6 @@ createRoot(document.getElementById('root')!).render(
         </Layout>
       </WalletProvider>
     </BrowserRouter>
+    </LangProvider>
   </StrictMode>,
 )

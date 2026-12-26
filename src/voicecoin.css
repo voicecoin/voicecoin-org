@@ -178,3 +178,8 @@ a { color: var(--vc-accent); }
 
 /* phones and small tablets: no speech bubble (must stay after the .vc-bubble rules above) */
 @media (max-width: 980px) { .vc-bubble { display: none !important; } }
+
+/* Language switch (中文 / EN) in the header */
+.lang-switch { background: transparent; border: 1px solid #2c2e3d; color: #c9c9d6; border-radius: 4px; padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.lang-switch:hover { color: #fff; border-color: #4a4d63; }
+html[lang="zh-CN"] .vc-tag { letter-spacing: .08em; }
