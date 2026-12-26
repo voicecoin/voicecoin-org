@@ -8,6 +8,7 @@ import { FIXTURES } from '../src/fixtures.ts';
 import { parseIdeal } from '../build/ideal.ts';
 import { escapeHtml } from '../src/html.ts';
 import { COIN, schedule } from '../src/supply.ts';
+import { findBanned } from './check-copy.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -107,7 +108,7 @@ check('brand assets', ['img/voicecoin.png', 'img/splash.png', 'img/about.png', '
 
 // 3. Download and docs content.
 const dl = html('download.html');
-check('download: qt, web wallet, verify', dl.includes('voicecoin-qt') && dl.includes('href="/wallet/"') && dl.includes('id="verify"') && dl.includes('SHA256SUMS.asc'));
+check('download: qt, web wallet, verify', dl.includes('voicecoin-qt') && dl.includes('href="https://www.voicecoin.org/wallet"') && dl.includes('id="verify"') && dl.includes('SHA256SUMS.asc'));
 const docs = html('docs.html');
 check('docs: supply table', docs.includes('class="supply"') && docs.includes('50,000') && docs.includes('210,000'));
 check('docs: renewal', docs.includes('52,560'));
@@ -160,6 +161,14 @@ check('http malformed -> error', (await http.resolve('bad')).status === 'error')
 check('http name mismatch -> error', (await http.resolve('mismatch')).status === 'error');
 check('http 502 -> error', (await http.resolve('down')).status === 'error');
 check('http invalid name never fetches', (await http.resolve('a_b')).status === 'invalid');
+
+// Copy check: "上所" (exchange listing) is banned, but not inside 以上所有 etc.
+check('copy: 即将上所 is banned', findBanned('即将上所').includes('上所'));
+check('copy: 上<b>所</b> is banned', findBanned('下周上<b>所</b>').includes('上所'));
+for (const ok of ['以上所有参数都是草案', '马上所有节点', '如上所述', '如上所示']) {
+  check(`copy: ${ok} passes`, !findBanned(ok).includes('上所'), findBanned(ok).join(','));
+}
+check('copy: 上交易所 is banned', findBanned('上交易所').includes('上交易所'));
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
