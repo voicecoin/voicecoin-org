@@ -65,6 +65,7 @@ function CreateWallet() {
             {phrase && !isValidMnemonic(mnemonic) && <div className="field-error">Not a valid recovery phrase.</div>}
           </>
         )}
+        <p className="hint" style={{ marginTop: 16 }} data-testid="risk-note">No one from Voicecoin will ever ask for your recovery phrase or private key. A browser wallet is for small amounts: do not keep large amounts in it.</p>
         <h3 style={{ marginTop: 24 }}>Passphrase for this device</h3>
         <p className="hint">Encrypts the wallet in this browser. At least {MIN_PASSPHRASE} characters.</p>
         <div className="stack">
@@ -120,6 +121,7 @@ function WalletHome() {
           <button className="btn sm" onClick={w.lock} data-testid="lock"><Lock size={14} /> Lock</button>
         </div>
       </div>
+      <p className="faint small" data-testid="risk-note-home">Do not keep large amounts in a browser wallet. No one from Voicecoin will ever ask for your recovery phrase or private key.</p>
       {w.error && <Alert kind="warn">{w.error}</Alert>}
       <GatewayLine />
       <div className="two-col">
@@ -145,7 +147,7 @@ function WalletHome() {
                   await api('/regtest/mine', { method: 'POST', body: { blocks: 12 } })
                   await w.refresh()
                 })}><Pickaxe size={14} /> Mine 12 blocks</button>
-                <span className="faint small">Regtest only</span>
+                <span className="faint small">Regtest only: test VC has no value</span>
               </div>
             )}
             {a.error && <Alert>{a.error}</Alert>}

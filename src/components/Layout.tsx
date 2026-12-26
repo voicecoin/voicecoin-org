@@ -80,7 +80,10 @@ export function Layout({ children }: { children: ReactNode }) {
           <div><h4>Names</h4><Link to="/search">Register a name</Link><Link to="/names">My names</Link><Link to="/voiceid">VoiceID lookup</Link></div>
           <div><h4>Resources</h4><Link to="/explorer">Explorer</Link><Link to="/verify">Verify a signature</Link><a href="https://github.com/voicecoin" target="_blank" rel="noreferrer">GitHub</a></div>
         </div>
-        <div className="container vc-foot-bottom">© {new Date().getFullYear()} Voicecoin · voicecoin.org{w.net && w.net.id !== 'main' ? ` · ${w.net.label}: coins have no value` : ''}</div>
+        <div className="container vc-foot-bottom">
+          <p className="vc-foot-official" data-testid="official-domains">Official sites, only these two: <a href="https://www.voicecoin.org/">www.voicecoin.org</a> (names and web wallet) and <a href="https://www.voiceweb.org/">www.voiceweb.org</a> (project site). Any other address is not us.</p>
+          © {new Date().getFullYear()} Voicecoin · voicecoin.org{w.net && w.net.id !== 'main' ? ` · ${w.net.label}: coins have no value` : ''}
+        </div>
       </footer>
     </div>
   )
