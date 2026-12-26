@@ -19,6 +19,19 @@ export interface PaymentRequest {
 
 export class UriError extends Error {}
 
+/**
+ * Percent-encodes like Qt's QUrl::toPercentEncoding (used by Voicecoin Qt's formatBitcoinURI):
+ * everything but the RFC 3986 unreserved set A-Z a-z 0-9 - . _ ~ is escaped, as UTF-8.
+ */
+export function pctEncode(s: string): string {
+  return encodeURIComponent(s).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())
+}
+
+/** decodeURIComponent that throws UriError on a malformed escape. '+' stays '+', as in Qt's QUrlQuery. */
+function pctDecode(s: string): string {
+  try { return decodeURIComponent(s) } catch { throw new UriError('The payment request has a malformed % escape.') }
+}
+
 /** Builds voicecoin:<address>[?amount=..&label=..&message=..]. */
 export function encodeUri(req: PaymentRequest): string {
   const q: string[] = []
@@ -26,8 +39,8 @@ export function encodeUri(req: PaymentRequest): string {
     if (req.amount <= 0n) throw new UriError('The amount must be more than zero.')
     q.push(`amount=${formatAmount(req.amount)}`)
   }
-  if (req.label) q.push(`label=${encodeURIComponent(req.label)}`)
-  if (req.message) q.push(`message=${encodeURIComponent(req.message)}`)
+  if (req.label) q.push(`label=${pctEncode(req.label)}`)
+  if (req.message) q.push(`message=${pctEncode(req.message)}`)
   return `${URI_SCHEME}:${req.address}${q.length ? '?' + q.join('&') : ''}`
 }
 
@@ -47,7 +60,7 @@ export function parseUri(input: string, net: Network): PaymentRequest {
     rest = s.slice(colon + 1).replace(/^\/\//, '')
   }
   const qi = rest.indexOf('?')
-  let address = decodeURIComponent(qi >= 0 ? rest.slice(0, qi) : rest)
+  let address = pctDecode(qi >= 0 ? rest.slice(0, qi) : rest).replace(/\/$/, '') // Qt: trailing '/' added by some OSes
   // QR codes often carry bech32 in upper case (smaller alphanumeric mode).
   if (address === address.toUpperCase() && address.toLowerCase().startsWith(net.bech32Hrp + '1')) address = address.toLowerCase()
   if (!isValidAddress(address, net)) throw new UriError(`Not a valid ${net.label} address.`)
@@ -56,12 +69,14 @@ export function parseUri(input: string, net: Network): PaymentRequest {
     for (const part of rest.slice(qi + 1).split('&')) {
       if (!part) continue
       const eq = part.indexOf('=')
-      const key = decodeURIComponent(eq >= 0 ? part.slice(0, eq) : part).toLowerCase()
-      const value = eq >= 0 ? decodeURIComponent(part.slice(eq + 1).replace(/\+/g, ' ')) : ''
+      const key = pctDecode(eq >= 0 ? part.slice(0, eq) : part).toLowerCase()
+      const value = eq >= 0 ? pctDecode(part.slice(eq + 1)) : ''
       if (key === 'amount') {
+        if (value === '') continue // Qt ignores an empty amount
         if (!/^\d*\.?\d+$|^\d+\.$/.test(value)) throw new UriError('The amount in the QR code is not a plain decimal number.')
-        try { req.amount = parseAmount(value) } catch (e) { throw new UriError((e as Error).message) }
-        if (req.amount <= 0n) throw new UriError('The amount must be more than zero.')
+        let v: bigint
+        try { v = parseAmount(value) } catch (e) { throw new UriError((e as Error).message) }
+        if (v > 0n) req.amount = v // amount=0 means "no amount", as in Qt
       } else if (key === 'label') req.label = value
       else if (key === 'message') req.message = value
       else if (key.startsWith('req-')) throw new UriError(`This payment request needs "${key.slice(4)}", which this wallet does not support.`)
