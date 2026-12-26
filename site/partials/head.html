@@ -1,0 +1,17 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/png" href="/favicon.png" />
+<meta name="theme-color" content="#5b32b4" />
+<script>
+  // Set the language before first paint: saved choice, else the browser's.
+  (function () {
+    var l = null;
+    try { l = localStorage.getItem('vc-lang'); } catch (e) {}
+    if (l !== 'zh' && l !== 'en') l = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+    var h = document.documentElement;
+    h.classList.remove('l-zh', 'l-en');
+    h.classList.add('l-' + l);
+    h.lang = l === 'zh' ? 'zh-CN' : 'en';
+  })();
+</script>

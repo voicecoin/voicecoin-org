@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN" class="l-zh">
+<head>
+<!--#head-->
+<title>VoiceID 查询 · VoiceID lookup · Voicecoin</title>
+<meta name="description" content="Look up a .voice name: owner, expiry height and the voiceprint inscription it points to." />
+<link rel="canonical" href="https://www.voiceweb.org/voiceid.html" />
+<meta property="og:url" content="https://www.voiceweb.org/voiceid.html" />
+<script type="module" src="/src/main.ts"></script>
+<script type="module" src="/src/voiceid-page.ts"></script>
+</head>
+<body data-page="voiceid">
+<!--#header-->
+<main>
+  <section>
+    <h1><span class="zh">查询 VoiceID</span><span class="en">Look up a VoiceID</span></h1>
+    <p>
+      <span class="zh">VoiceID 就是一个 <code>.voice</code> 名字。输入名字，看它指向哪一枚声纹铭文。这里只显示链上记录了什么，不判断这是谁的声音。</span>
+      <span class="en">A VoiceID is a <code>.voice</code> name. Enter one to see which voiceprint inscription it points to. This shows what the chain records; it does not judge whose voice it is.</span>
+    </p>
+    <form class="lookup" action="/voiceid.html" method="get" role="search">
+      <label class="zh" for="name">名字</label><label class="en" for="name">Name</label>
+      <input id="name" name="name" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="alice.voice" required />
+      <button class="btn" type="submit"><span class="zh">查询</span><span class="en">Look up</span></button>
+    </form>
+    <p id="source" class="banner"></p>
+    <div id="result" class="result" aria-live="polite"></div>
+  </section>
+</main>
+<!--#footer-->
+</body>
+</html>
