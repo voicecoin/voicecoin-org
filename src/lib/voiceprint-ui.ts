@@ -12,7 +12,50 @@ export function templateSizeError(size: number): string {
   return `A template file is exactly ${TEMPLATE_BYTES} bytes (ECAPA-TDNN int8); this one is ${size}.`
 }
 
-/** The one attribution to show: the voiceprint's if there is one, else the v3 inscription's. */
-export function shownAttribution(view: Pick<VoiceIDView, 'voiceprint' | 'inscription'>): Attribution | null {
-  return view.voiceprint?.attribution ?? view.inscription?.attribution ?? null
+export interface ShownAttribution { source: 'voiceprint' | 'inscription'; attribution: Attribution }
+
+/**
+ * Every attribution the view carries, one line each: the voiceprint's and the v3 inscription's.
+ * `disagree` is true when both are there and differ, so the page can warn instead of picking one.
+ */
+export function shownAttributions(view: Pick<VoiceIDView, 'voiceprint' | 'inscription'>): { lines: ShownAttribution[]; disagree: boolean } {
+  const lines: ShownAttribution[] = []
+  if (view.voiceprint?.attribution) lines.push({ source: 'voiceprint', attribution: view.voiceprint.attribution })
+  if (view.inscription?.attribution) lines.push({ source: 'inscription', attribution: view.inscription.attribution })
+  return { lines, disagree: lines.length === 2 && lines[0].attribution !== lines[1].attribution }
+}
+
+/**
+ * Generation counter for async file reads: only the newest read may write state. A read that
+ * finishes after another file was picked, or after Cancel, is dropped.
+ */
+export function latestOnly() {
+  let gen = 0
+  return {
+    /** Start a read; keep the token. */
+    next: (): number => ++gen,
+    /** Cancel any read in flight. */
+    cancel: (): void => { gen++ },
+    /** Is this read still the newest? */
+    current: (token: number): boolean => token === gen,
+  }
+}
+
+export type TemplateRead = { bytes: Uint8Array; error?: undefined } | { bytes?: undefined; error: string }
+
+/**
+ * Size check, read, content check. Resolves to null when the read went stale (a newer pick or a
+ * Cancel happened while arrayBuffer() was pending), so the caller does not touch state.
+ */
+export async function readTemplate(
+  file: { size: number; arrayBuffer(): Promise<ArrayBuffer> },
+  gate: ReturnType<typeof latestOnly>,
+  check: (bytes: Uint8Array) => void,
+): Promise<TemplateRead | null> {
+  const token = gate.next()
+  const sizeErr = templateSizeError(file.size) // before reading: a large file is never loaded
+  if (sizeErr) return { error: sizeErr }
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  if (!gate.current(token)) return null
+  try { check(bytes); return { bytes } } catch (e) { return { error: (e as Error).message } }
 }
