@@ -15,6 +15,8 @@ browser (keys stay here, signs locally)  ->  gateway (server/gateway.mjs, read-o
   is `sendrawtransaction` of a transaction the browser signed). Keeps its own script index
   because voicecoind has none. Regtest adds `/api/regtest/faucet` and `/api/regtest/mine`.
 - `legacy/`: the 2018 static site, kept for history, not served.
+- `voiceweb/`: source of www.voiceweb.org (the official site), moved here with its history from
+  the deleted `voicecoin-webiste` repo. Build and test it from that folder (`cd voiceweb && npm ci && npm test`).
 
 ## Run it on regtest
 
