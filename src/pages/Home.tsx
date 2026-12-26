@@ -54,7 +54,7 @@ export function Home() {
           <li>
             <span className="n">02</span>
             <h3>Get some VC</h3>
-            <p>Mine Voicecoin with a merged-mining pool, or receive VC from someone at your wallet address.{regtest ? ' On this test network the web wallet has a faucet.' : ''}</p>
+            <p>Mine Voicecoin with a merged-mining pool, or receive VC from someone at your wallet address.{regtest ? ' On this test network the web wallet has a faucet. Test coins have no value.' : ''}</p>
             <div className="row"><Link className="pill" to="/mining">How to mine</Link></div>
           </li>
           <li>
@@ -81,7 +81,7 @@ export function Home() {
             <details><summary>How is Voicecoin mined?</summary><p>By merged mining with Namecoin: a pool mining Namecoin can mine Voicecoin with the same work. See <Link to="/mining">Mining</Link>.</p></details>
             <details><summary>Is a voiceprint audio?</summary><p>No. It is a short speaker embedding, not a recording. Once inscribed it is public and permanent.</p></details>
             <details><summary>Does voicecoin.org run a node for me?</summary><p>No. There is no hosted API. Name search, balances, registration and the explorer work through Voicecoin Qt, or through a small gateway you run next to your own node (see <Link to="/download">Download</Link>). Creating a wallet, addresses and signing messages work here without a node.</p></details>
-            <details><summary>Where are my keys?</summary><p>Only on your device. The web wallet encrypts them with your passphrase in this browser and sends the network signed transactions only. Keep your recovery phrase offline.</p></details>
+            <details><summary>Where are my keys?</summary><p>Only on your device. The web wallet encrypts them with your passphrase in this browser and sends the network signed transactions only. Keep your recovery phrase offline. No one from Voicecoin will ever ask for it or for your private key.</p></details>
           </div>
         </div>
       </section>
