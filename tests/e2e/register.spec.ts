@@ -12,6 +12,9 @@ test('register a .voice name end to end', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const label = 'e2e' + Date.now().toString(36)
+  // Runs on the dev server (project "dev"): /api goes through the vite proxy to a regtest gateway.
+  const tip = await page.request.get('/api/tip').catch(() => null)
+  expect(tip?.ok(), 'needs a regtest node + gateway with VC_ENABLE_REGTEST=1 behind the dev server (README)').toBeTruthy()
 
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Voicecoin')

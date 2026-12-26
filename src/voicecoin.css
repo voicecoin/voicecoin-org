@@ -186,4 +186,9 @@ a { color: var(--vc-accent); }
 .receive-qr .qr { flex: none; border-radius: 8px; border: 1px solid var(--line, #e5e7eb); background: #fff; }
 .scan { display: grid; gap: 10px; }
 .scan-video { width: 100%; max-width: 360px; border-radius: 8px; background: #000; }
-@media (max-width: 560px) { .receive-qr { flex-direction: column; align-items: center; } }
+/* Long addresses and URIs wrap instead of widening the page (phone: was 445px wide on 390px) */
+.receive-qr > .stack { min-width: 0; max-width: 100%; }
+.receive-qr .addr { display: flex; min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-all; }
+.receive-qr .row { min-width: 0; }
+.panel .mono { overflow-wrap: anywhere; }
+@media (max-width: 560px) { .receive-qr { flex-direction: column; align-items: center; } .receive-qr > .stack { align-self: stretch; width: 100%; } }

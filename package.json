@@ -6,14 +6,16 @@
   "description": "voicecoin.org: Voicecoin names, VoiceID, self-custodial wallet and explorer",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/check-copy.mjs",
+    "build": "tsc -b && vite build && node scripts/scan-dist.mjs dist && node scripts/check-copy.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "gateway": "node server/gateway.mjs",
     "e2e": "playwright test",
     "sync-core": "node scripts/sync-core.mjs",
     "test": "vitest run",
-    "check-copy": "node scripts/check-copy.mjs"
+    "check-copy": "node scripts/check-copy.mjs",
+    "scan:dist": "node scripts/scan-dist.mjs dist",
+    "e2e:csp": "npm run build && playwright test -c playwright.csp.config.ts"
   },
   "dependencies": {
     "@noble/curves": "2.5.1",
