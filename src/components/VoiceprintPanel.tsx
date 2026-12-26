@@ -66,7 +66,8 @@ export function VoiceprintRecord({ domain }: { domain: string }) {
         </p>
       ))}
       {shown.disagree && <Alert kind="warn"><span data-testid="vp-attribution-mismatch">The voiceprint and the inscription say different things about who signed it. Treat this record with care.</span></Alert>}
-      <p className="faint small">Checked in this browser against the name's current holder. Voicecoin does not judge whose voice this is.</p>
+      {shown.unattributed && <Alert kind="warn"><span data-testid="vp-unattributed">{shown.unattributed} Nothing here is verified.</span></Alert>}
+      <p className="faint small" data-testid="vp-checked" data-checked={shown.checked}>{shown.checked ? "Checked in this browser against the name's current holder." : 'Not verified in this browser.'} Voicecoin does not judge whose voice this is.</p>
       <Link to={`/voiceid/${domain}`} className="small">VoiceID lookup</Link>
     </div>
   )

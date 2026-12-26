@@ -17,12 +17,31 @@ export interface ShownAttribution { source: 'voiceprint' | 'inscription'; attrib
 /**
  * Every attribution the view carries, one line each: the voiceprint's and the v3 inscription's.
  * `disagree` is true when both are there and differ, so the page can warn instead of picking one.
+ * `unattributed` is set when a v3 inscription is there but has no attribution (an incomplete work:
+ * its parts are not all on chain, so the head's signature covers nothing yet). `checked` is true
+ * only when there is something attributed and nothing unattributed: the page may then say it was
+ * checked in this browser.
  */
-export function shownAttributions(view: Pick<VoiceIDView, 'voiceprint' | 'inscription'>): { lines: ShownAttribution[]; disagree: boolean } {
+export function shownAttributions(view: Pick<VoiceIDView, 'voiceprint' | 'inscription'>): {
+  lines: ShownAttribution[]
+  disagree: boolean
+  unattributed: string | null
+  checked: boolean
+} {
   const lines: ShownAttribution[] = []
   if (view.voiceprint?.attribution) lines.push({ source: 'voiceprint', attribution: view.voiceprint.attribution })
   if (view.inscription?.attribution) lines.push({ source: 'inscription', attribution: view.inscription.attribution })
-  return { lines, disagree: lines.length === 2 && lines[0].attribution !== lines[1].attribution }
+  let unattributed: string | null = null
+  if (view.inscription && !view.inscription.attribution) {
+    const why = view.inscription.resolved && !view.inscription.resolved.complete ? 'inscription incomplete' : 'inscription not attributed'
+    unattributed = `Unattributed: ${why}${view.inscription.problem ? ` (${view.inscription.problem})` : ''}.`
+  }
+  return {
+    lines,
+    disagree: lines.length === 2 && lines[0].attribution !== lines[1].attribution,
+    unattributed,
+    checked: lines.length > 0 && !unattributed,
+  }
 }
 
 /**
