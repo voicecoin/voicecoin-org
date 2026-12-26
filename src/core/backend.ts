@@ -26,6 +26,13 @@ export interface Utxo {
   script: Uint8Array;
   /** Block height, or null while in the mempool. */
   height: number | null;
+  /**
+   * True for an output of a coinbase (block reward) transaction. Such an output is
+   * immature, and not spendable, until it has COINBASE_MATURITY confirmations.
+   * Wire contract (gateway /utxo): `coinbase` boolean, `height` number (absent while unconfirmed).
+   * Absent means false.
+   */
+  coinbase?: boolean;
 }
 
 export interface HistoryEntry {
