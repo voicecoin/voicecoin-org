@@ -7,6 +7,7 @@ import { Server } from 'lucide-react'
 import { useWallet } from '../state/wallet'
 import { EXAMPLE_GATEWAY } from '../lib/gateway'
 import { Spinner } from './ui'
+import { useT } from '../i18n'
 
 export const NO_NODE_TITLE = 'This part needs a Voicecoin node'
 export const NO_NODE_TEXT =
@@ -16,6 +17,7 @@ export const NO_NODE_TEXT =
 
 export function GatewaySetting() {
   const w = useWallet()
+  const t = useT()
   const [v, setV] = useState(w.gateway || '')
   const [err, setErr] = useState('')
   return (
@@ -23,9 +25,9 @@ export function GatewaySetting() {
       e.preventDefault()
       try { w.setGateway(v); setErr('') } catch (x) { setErr((x as Error).message) }
     }}>
-      <input className="input" value={v} onChange={(e) => setV(e.target.value)} placeholder={EXAMPLE_GATEWAY} aria-label="Gateway URL" data-testid="gateway-url" />
-      <button className="btn primary" type="submit">Connect</button>
-      {w.gateway && <button className="btn" type="button" onClick={() => { w.setGateway(null); setV('') }}>Forget</button>}
+      <input className="input" value={v} onChange={(e) => setV(e.target.value)} placeholder={EXAMPLE_GATEWAY} aria-label={t('Gateway URL')} data-testid="gateway-url" />
+      <button className="btn primary" type="submit">{t('Connect')}</button>
+      {w.gateway && <button className="btn" type="button" onClick={() => { w.setGateway(null); setV('') }}>{t('Forget')}</button>}
       {err && <p className="hint" role="alert">{err}</p>}
     </form>
   )
@@ -33,16 +35,17 @@ export function GatewaySetting() {
 
 export function NoNodePanel() {
   const w = useWallet()
+  const t = useT()
   return (
     <div className="panel" data-testid="no-node">
-      <h3><Server size={18} /> {NO_NODE_TITLE}</h3>
-      <p>{NO_NODE_TEXT}</p>
+      <h3><Server size={18} /> {t(NO_NODE_TITLE)}</h3>
+      <p>{t(NO_NODE_TEXT)}</p>
       {w.node === 'unreachable' && (
-        <p className="hint" data-testid="node-unreachable">No answer from the gateway at {w.gateway || 'this site'}. Is it running next to your node?</p>
+        <p className="hint" data-testid="node-unreachable">{t('No answer from the gateway at {gw}. Is it running next to your node?', { gw: w.gateway || t('this site') })}</p>
       )}
       <ul className="hint">
-        <li><Link to="/download">Download Voicecoin Qt</Link>: the full desktop wallet with its own node.</li>
-        <li>Already run a node? Start the gateway next to it (<code>npm run gateway</code>, see deploy/README.md), then enter its address. It is saved in this browser only. Use http://127.0.0.1 or an https address: this https page cannot reach a plain http address on your LAN.</li>
+        <li><Link to="/download">{t('Download Voicecoin Qt')}</Link>{t(': the full desktop wallet with its own node.')}</li>
+        <li>{t('Already run a node? Start the gateway next to it (')}<code>npm run gateway</code>{t(', see deploy/README.md), then enter its address. It is saved in this browser only. Use http://127.0.0.1 or an https address: this https page cannot reach a plain http address on your LAN.')}</li>
       </ul>
       <GatewaySetting />
     </div>
@@ -52,17 +55,19 @@ export function NoNodePanel() {
 /** Render children only when a node is connected; otherwise explain how to get one. */
 export function NeedsNode({ children }: { children: ReactNode }) {
   const w = useWallet()
+  const t = useT()
   if (w.node === 'online' && w.backend) return <>{children}</>
-  if (w.node === 'connecting') return <div className="page container"><div className="row muted"><Spinner /> Connecting to your Voicecoin node…</div></div>
+  if (w.node === 'connecting') return <div className="page container"><div className="row muted"><Spinner /> {t('Connecting to your Voicecoin node…')}</div></div>
   return <div className="page container"><NoNodePanel /></div>
 }
 
 export function NodePage() {
   const w = useWallet()
+  const t = useT()
   return (
     <div className="page container">
-      <div className="page-head"><div><h1><Server size={26} /> Node</h1><p>{w.node === 'online' ? `Connected to Voicecoin ${w.net?.label ?? ''} at ${w.gateway || 'this site'}` : 'Not connected to a node'}</p></div></div>
-      {w.node === 'online' ? <div className="panel"><h3>Gateway</h3><GatewaySetting /></div> : <NoNodePanel />}
+      <div className="page-head"><div><h1><Server size={26} /> {t('Node')}</h1><p>{w.node === 'online' ? t('Connected to Voicecoin {net} at {gw}', { net: w.net?.label ?? '', gw: w.gateway || t('this site') }) : t('Not connected to a node')}</p></div></div>
+      {w.node === 'online' ? <div className="panel"><h3>{t('Gateway')}</h3><GatewaySetting /></div> : <NoNodePanel />}
     </div>
   )
 }
