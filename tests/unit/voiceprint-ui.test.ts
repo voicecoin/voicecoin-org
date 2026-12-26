@@ -25,10 +25,10 @@ describe('voiceprint panel rules', () => {
     const same = shownAttributions({ voiceprint: vp('SELF_PUBLISHED'), inscription: ins('SELF_PUBLISHED') })
     expect(same.lines).toHaveLength(2)
     expect(same.disagree).toBe(false)
-    expect(shownAttributions({ voiceprint: vp('OWNER_SIGNED') })).toEqual({ lines: [{ source: 'voiceprint', attribution: 'OWNER_SIGNED' }], disagree: false })
+    expect(shownAttributions({ voiceprint: vp('OWNER_SIGNED') })).toEqual({ lines: [{ source: 'voiceprint', attribution: 'OWNER_SIGNED' }], disagree: false, unattributed: null, checked: true })
     expect(shownAttributions({ inscription: ins('OWNER_SIGNED') }).lines).toEqual([{ source: 'inscription', attribution: 'OWNER_SIGNED' }])
-    expect(shownAttributions({ inscription: ins(null) })).toEqual({ lines: [], disagree: false })
-    expect(shownAttributions({})).toEqual({ lines: [], disagree: false })
+    expect(shownAttributions({ inscription: ins(null) })).toMatchObject({ lines: [], disagree: false, checked: false })
+    expect(shownAttributions({})).toEqual({ lines: [], disagree: false, unattributed: null, checked: false })
   })
 
   it('drops a read that finishes after a newer pick (R4-3)', async () => {
@@ -61,5 +61,21 @@ describe('voiceprint panel rules', () => {
     const q = readTemplate(lone, gate, () => { throw new Error('bad template') })
     lone.release()
     expect(await q).toEqual({ error: 'bad template' })
+  })
+
+  it('an incomplete v3 inscription is shown as unattributed, never as checked (R5-2)', () => {
+    const incomplete = { attribution: null, resolved: { complete: false }, problem: 'part 2 of 3 is missing' } as never
+    const r = shownAttributions({ inscription: incomplete })
+    expect(r.lines).toEqual([])
+    expect(r.unattributed).toBe('Unattributed: inscription incomplete (part 2 of 3 is missing).')
+    expect(r.checked).toBe(false)
+    const vp = { name: 'vi:x', inscription: {} as never, attribution: 'SELF_PUBLISHED' as const, height: 1, expired: false }
+    const mixed = shownAttributions({ voiceprint: vp, inscription: { attribution: null, resolved: { complete: false } } as never })
+    expect(mixed.lines).toHaveLength(1)
+    expect(mixed.unattributed).toBe('Unattributed: inscription incomplete.')
+    expect(mixed.checked).toBe(false)
+    expect(shownAttributions({ voiceprint: vp }).checked).toBe(true)
+    expect(shownAttributions({ inscription: { attribution: 'OWNER_SIGNED', resolved: { complete: true } } as never })).toMatchObject({ unattributed: null, checked: true })
+    expect(shownAttributions({}).checked).toBe(false)
   })
 })
