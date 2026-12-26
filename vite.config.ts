@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Dev: /api goes to the gateway (server/gateway.mjs). Production: build with
-// VITE_VC_GATEWAY=https://api.voicecoin.org or serve /api from the same host.
+// Dev: /api goes to a local gateway (server/gateway.mjs). Production builds ship with no API
+// endpoint: there is no public Voicecoin API; users point the page at their own gateway (/node).
 const gateway = process.env.VC_GATEWAY ?? 'http://127.0.0.1:8788'
 
 export default defineConfig({

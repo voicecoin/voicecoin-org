@@ -11,16 +11,26 @@
 //
 // Env: VC_RPC_URL (default http://127.0.0.1:18643), VC_RPC_USER, VC_RPC_PASSWORD or
 // VC_RPC_COOKIE (path to .cookie), PORT (default 8787), HOST (default 127.0.0.1).
-// Regtest only: POST /api/regtest/faucet and /api/regtest/mine, using the node wallet.
+// Public: VC_ALLOWED_ORIGINS, VC_RATE_LIMIT (req/min/IP, default 120), VC_TRUST_PROXY=1.
+// Regtest only (VC_ENABLE_REGTEST=1 and node on regtest): POST /api/regtest/faucet and /api/regtest/mine, using the node wallet.
 
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
+import { parseOrigins, corsHeaders, createRateLimiter, clientIp, rateKey, bodyLimit, regtestAllowed, preflight, createTtlCache, NodeUnavailable, errorResponse } from './guards.mjs';
+import { createScriptIndex, SCRIPT_HEX_MAX, blocksLimit, latestBlocks } from './scriptindex.mjs';
+import { toBase, createIndex, applyBlock, rewindToCommonAncestor, ParentMismatch, heightLookup, outputEntry, addHistory } from './chainindex.mjs';
 
 const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:18643';
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
 const POLL_MS = Number(process.env.POLL_MS || 1500);
 const COIN = 100_000_000n;
+// Guards (deploy/README.md).
+const ALLOWED_ORIGINS = parseOrigins(process.env.VC_ALLOWED_ORIGINS || '');
+// Number of trusted proxy hops in front of the gateway (Caddy = 1). Unset/0 = ignore X-Forwarded-For.
+const TRUST_HOPS = Number(process.env.VC_TRUST_PROXY || 0);
+const limiter = createRateLimiter({ limit: Number(process.env.VC_RATE_LIMIT || 120), windowMs: 60_000, maxKeys: 100_000 });
+setInterval(() => limiter.sweep(), 60_000).unref();
 
 function rpcAuth() {
   if (process.env.VC_RPC_COOKIE) return readFileSync(process.env.VC_RPC_COOKIE, 'utf8').trim();
@@ -30,126 +40,65 @@ function rpcAuth() {
 let rpcId = 0;
 async function rpc(method, params = [], wallet) {
   const url = wallet ? `${RPC_URL}/wallet/${encodeURIComponent(wallet)}` : RPC_URL;
-  const res = await fetch(url, {
+  let res;
+  try {
+    res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Basic ' + Buffer.from(rpcAuth()).toString('base64') },
     body: JSON.stringify({ jsonrpc: '1.0', id: ++rpcId, method, params }),
-  });
+    });
+  } catch (e) {
+    throw new NodeUnavailable(`node unreachable: ${e.cause?.code || e.message}`);
+  }
   const text = await res.text();
   let body;
-  try { body = JSON.parse(text); } catch { throw new RpcError(`node: HTTP ${res.status} ${text.slice(0, 200)}`, -32700); }
+  try { body = JSON.parse(text); } catch { throw new NodeUnavailable(`node: HTTP ${res.status} ${text.slice(0, 200)}`); }
   if (body.error) throw new RpcError(body.error.message, body.error.code);
   return body.result;
 }
-class RpcError extends Error { constructor(m, code) { super(m); this.code = code; } }
+class RpcError extends Error { constructor(m, code) { super(m); this.rpcCode = code; } }
 
-// Coin amounts arrive as JSON numbers with 8 decimals; convert through the decimal string so
-// no float rounding reaches the base units. The supply (2.1e18) is above 2^53.
-function toBase(amount) {
-  const s = typeof amount === 'number' ? amount.toFixed(8) : String(amount);
-  const neg = s.startsWith('-');
-  const [i, f = ''] = s.replace('-', '').split('.');
-  const v = BigInt(i) * COIN + BigInt((f + '00000000').slice(0, 8));
-  return neg ? -v : v;
-}
-
-/* ---------- name scripts ---------- */
-
-// OP_NAME_NEW = OP_1, OP_NAME_FIRSTUPDATE = OP_2, OP_NAME_UPDATE = OP_3 (Namecoin).
-const OP_2DROP = 0x6d, OP_DROP = 0x75;
-function readPush(b, i) {
-  const op = b[i];
-  if (op === undefined) return null;
-  let len, start;
-  if (op === 0) { len = 0; start = i + 1; }
-  else if (op <= 75) { len = op; start = i + 1; }
-  else if (op === 0x4c) { len = b[i + 1]; start = i + 2; }
-  else if (op === 0x4d) { len = b[i + 1] | (b[i + 2] << 8); start = i + 3; }
-  else if (op === 0x4e) { len = b.readUInt32LE(i + 1); start = i + 5; }
-  else return null;
-  if (len === undefined || start + len > b.length) return null;
-  return { data: b.subarray(start, start + len), next: start + len };
-}
-/** The address part of a script: the script itself, or what follows a name prefix. */
-function addressPart(hex) {
-  const b = Buffer.from(hex, 'hex');
-  const op = b[0];
-  const pushes = op === 0x51 ? 1 : op === 0x52 ? 3 : op === 0x53 ? 2 : 0;
-  if (!pushes) return hex;
-  let i = 1;
-  for (let k = 0; k < pushes; k++) { const p = readPush(b, i); if (!p) return hex; i = p.next; }
-  const tail = op === 0x51 ? [OP_2DROP] : op === 0x52 ? [OP_2DROP, OP_2DROP] : [OP_2DROP, OP_DROP];
-  for (const t of tail) { if (b[i] !== t) return hex; i++; }
-  return b.subarray(i).toString('hex');
-}
-
-/* ---------- index ---------- */
-
-const idx = {
-  height: -1,
-  hashes: [], // height -> block hash
-  utxos: new Map(), // "txid:vout" -> { script, addr, value, height }
-  history: new Map(), // addr -> Map(txid -> height)
-  mempool: { outs: new Map(), spent: new Set(), history: new Map() },
-  ready: false,
-};
-
-function addHistory(map, addr, txid, height) {
-  let m = map.get(addr);
-  if (!m) map.set(addr, (m = new Map()));
-  m.set(txid, height);
-}
-
-function indexTx(tx, height) {
-  for (const vin of tx.vin) {
-    if (vin.coinbase) continue;
-    const key = `${vin.txid}:${vin.vout}`;
-    const prev = idx.utxos.get(key);
-    if (prev) { idx.utxos.delete(key); addHistory(idx.history, prev.addr, tx.txid, height); }
-  }
-  for (const out of tx.vout) {
-    const script = out.scriptPubKey.hex;
-    if (out.scriptPubKey.type === 'nulldata') continue;
-    const addr = addressPart(script);
-    idx.utxos.set(`${tx.txid}:${out.n}`, { script, addr, value: toBase(out.value), height });
-    addHistory(idx.history, addr, tx.txid, height);
-  }
-}
-
-function resetIndex() {
-  idx.height = -1; idx.hashes = []; idx.utxos.clear(); idx.history.clear();
-}
+const idx = createIndex();
 
 async function syncBlocks() {
   const tip = await rpc('getblockcount');
-  // Reorg check: if our tip is no longer on the main chain, rebuild (fine for a small chain).
-  if (idx.height >= 0) {
-    const ours = idx.hashes[idx.height];
-    const theirs = idx.height <= tip ? await rpc('getblockhash', [idx.height]) : null;
-    if (ours !== theirs) { console.log(`[gateway] reorg at ${idx.height}, rebuilding index`); resetIndex(); }
-  }
+  const lookup = heightLookup((h) => rpc('getblockhash', [h]));
+  const hashAt = async (h) => (h <= tip ? lookup(h) : null);
+  // Reorg check: roll our tip back to the last block the node still has at that height.
+  const r = await rewindToCommonAncestor(idx, hashAt);
+  if (r) console.log(`[gateway] reorg: ${r === 'reset' ? 'undo data exhausted, rebuilding index' : `rolled back ${r} block(s)`}`);
   while (idx.height < tip) {
     const h = idx.height + 1;
     const hash = await rpc('getblockhash', [h]);
     const block = await rpc('getblock', [hash, 2]);
-    for (const tx of block.tx) indexTx(tx, h);
-    idx.hashes[h] = hash;
-    idx.height = h;
+    try {
+      applyBlock(idx, block, h, hash); // all-or-nothing, refuses a block whose parent is not ours
+    } catch (e) {
+      if (!(e instanceof ParentMismatch)) throw e;
+      // The node reorged after our tip check: undo our stale blocks, next poll continues from the fork.
+      // Only the node's 'Block height out of range' means the height is gone; any other error
+      // (timeout, restart) propagates and the next poll retries, nothing is rolled back for it.
+      const n = await rewindToCommonAncestor(idx, heightLookup((x) => rpc('getblockhash', [x])));
+      console.log(`[gateway] reorg during sync at ${h}: ${n === 'reset' ? 'rebuilding index' : `rolled back ${n} block(s)`}`);
+      return;
+    }
   }
 }
 
 async function syncMempool() {
   const txids = await rpc('getrawmempool');
-  const outs = new Map(), spent = new Set(), history = new Map();
+  const outs = new Map(), byAddr = createScriptIndex(), spent = new Set(), history = new Map();
   const txs = [];
   for (const txid of txids) {
     try { txs.push(await rpc('getrawtransaction', [txid, 1])); } catch { /* left the mempool */ }
   }
   for (const tx of txs) for (const out of tx.vout) {
-    if (out.scriptPubKey.type === 'nulldata') continue;
-    const addr = addressPart(out.scriptPubKey.hex);
-    outs.set(`${tx.txid}:${out.n}`, { script: out.scriptPubKey.hex, addr, value: toBase(out.value), height: null });
-    addHistory(history, addr, tx.txid, null);
+    const e = outputEntry(out, null);
+    if (!e) continue;
+    const key = `${tx.txid}:${out.n}`;
+    outs.set(key, e);
+    byAddr.add(e.addr, key);
+    addHistory(history, e.addr, tx.txid, null);
   }
   for (const tx of txs) for (const vin of tx.vin) {
     const key = `${vin.txid}:${vin.vout}`;
@@ -157,18 +106,21 @@ async function syncMempool() {
     const prev = idx.utxos.get(key) || outs.get(key);
     if (prev) addHistory(history, prev.addr, tx.txid, null);
   }
-  idx.mempool = { outs, spent, history };
+  idx.mempool = { outs, byAddr, spent, history };
 }
 
 let syncing = false;
+let lastSyncOk = false;
 async function sync() {
   if (syncing) return;
   syncing = true;
   try {
     await syncBlocks();
     await syncMempool();
+    lastSyncOk = true;
     if (!idx.ready) { idx.ready = true; console.log(`[gateway] index ready at height ${idx.height}`); }
   } catch (e) {
+    lastSyncOk = false;
     console.error('[gateway] sync failed:', e.message);
   } finally {
     syncing = false;
@@ -182,8 +134,11 @@ const TXID = /^[0-9a-f]{64}$/;
 
 function utxosOf(addr) {
   const list = [];
-  for (const [key, u] of [...idx.utxos, ...idx.mempool.outs]) {
-    if (u.addr !== addr || idx.mempool.spent.has(key)) continue;
+  // Only this script's outpoints (per-script index), not a scan of the whole UTXO set.
+  const keys = [...idx.byAddr.keys(addr), ...idx.mempool.byAddr.keys(addr)];
+  for (const key of keys) {
+    const u = idx.utxos.get(key) || idx.mempool.outs.get(key);
+    if (!u || idx.mempool.spent.has(key)) continue;
     const [txid, vout] = key.split(':');
     list.push({ txid, vout: Number(vout), value: u.value.toString(), script: u.script, height: u.height });
   }
@@ -227,16 +182,17 @@ async function feeRate(target) {
   return est > floor ? est : floor;
 }
 
-let chainInfo = null;
-async function chain() {
-  if (!chainInfo) chainInfo = await rpc('getblockchaininfo');
-  return chainInfo.chain;
+// Chain name: cached 30 s for /api/tip; the regtest gate always asks the node again, so a node
+// restarted on another chain behind the same URL can never get faucet/mine calls.
+const chainCache = createTtlCache(30_000);
+async function chain({ fresh = false } = {}) {
+  return (await chainCache.get(() => rpc('getblockchaininfo'), { fresh })).chain;
 }
 
 const routes = [
   ['GET', /^\/api\/tip$/, async () => ({ height: idx.height, hash: idx.hashes[idx.height] ?? null, chain: await chain() })],
-  ['GET', /^\/api\/script\/([0-9a-f]+)\/utxos$/, async ([s]) => utxosOf(s)],
-  ['GET', /^\/api\/script\/([0-9a-f]+)\/history$/, async ([s]) => historyOf(s)],
+  ['GET', new RegExp(`^/api/script/([0-9a-f]{1,${SCRIPT_HEX_MAX}})/utxos$`), async ([s]) => utxosOf(s)],
+  ['GET', new RegExp(`^/api/script/([0-9a-f]{1,${SCRIPT_HEX_MAX}})/history$`), async ([s]) => historyOf(s)],
   ['GET', /^\/api\/tx\/([0-9a-f]{64})\/raw$/, async ([t]) => ({ hex: await rpc('getrawtransaction', [t, 0]) })],
   ['GET', /^\/api\/tx\/([0-9a-f]{64})$/, async ([t]) => rpc('getrawtransaction', [t, 1])],
   ['GET', /^\/api\/fee\/(\d{1,3})$/, async ([n]) => ({ rate: (await feeRate(Number(n))).toString() })],
@@ -262,26 +218,21 @@ const routes = [
   ['GET', /^\/api\/voice\/show\/([0-9a-f]{64})$/, async ([h]) => rpc('voice_show', [h])],
   ['GET', /^\/api\/voice\/verify\/([0-9a-f]{64})$/, async ([h]) => rpc('voice_verify', [h])],
   ['GET', /^\/api\/blocks$/, async (_, __, q) => {
-    const limit = Math.min(Number(q.get('limit') || 10), 50);
-    const out = [];
-    for (let h = idx.height; h >= 0 && out.length < limit; h--) {
-      const b = await rpc('getblockheader', [idx.hashes[h]]);
-      out.push({ height: h, hash: b.hash, time: b.time, txs: b.nTx });
-    }
-    return out;
+    // Served from the index: no node RPC per request, at most BLOCKS_MAX rows.
+    return latestBlocks(idx.blocks, idx.height, blocksLimit(q.get('limit') ?? undefined));
   }],
   ['GET', /^\/api\/block\/([0-9a-f]{64}|\d{1,9})$/, async ([id]) => {
     const hash = TXID.test(id) ? id : await rpc('getblockhash', [Number(id)]);
     const b = await rpc('getblock', [hash, 1]);
     return { height: b.height, hash: b.hash, time: b.time, prev: b.previousblockhash ?? null, next: b.nextblockhash ?? null, size: b.size, tx: b.tx };
   }],
-  ['GET', /^\/api\/address-script\/([0-9a-f]+)$/, async ([s]) => {
+  ['GET', new RegExp(`^/api/address-script/([0-9a-f]{1,${SCRIPT_HEX_MAX}})$`), async ([s]) => {
     const utxos = utxosOf(s);
     const balance = utxos.reduce((a, u) => a + BigInt(u.value), 0n);
     return { balance: balance.toString(), utxos, history: historyOf(s) };
   }],
   ['POST', /^\/api\/regtest\/faucet$/, async (_, body) => {
-    if ((await chain()) !== 'regtest') throw new HttpError(403, 'faucet is regtest only');
+    if (!regtestAllowed(process.env, await chain({ fresh: true }))) throw new HttpError(403, 'faucet is regtest only');
     if (typeof body?.script !== 'string' || !HEX.test(body.script)) throw new HttpError(400, 'script required');
     const { address } = await rpc('decodescript', [body.script]);
     if (!address) throw new HttpError(400, 'not an address script');
@@ -290,7 +241,7 @@ const routes = [
     return { txid, amount: (10n * COIN).toString() };
   }],
   ['POST', /^\/api\/regtest\/mine$/, async (_, body) => {
-    if ((await chain()) !== 'regtest') throw new HttpError(403, 'mining endpoint is regtest only');
+    if (!regtestAllowed(process.env, await chain({ fresh: true }))) throw new HttpError(403, 'mining endpoint is regtest only');
     const n = Math.min(Math.max(Number(body?.blocks || 1), 1), 200);
     const w = process.env.VC_FAUCET_WALLET || '';
     const addr = await rpc('getnewaddress', [], w);
@@ -302,34 +253,53 @@ const routes = [
 
 class HttpError extends Error { constructor(status, m) { super(m); this.status = status; } }
 
-function send(res, status, obj) {
-  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
+function send(res, status, obj, extra = {}) {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...corsHeaders(res.req.headers.origin, ALLOWED_ORIGINS), ...extra });
   res.end(JSON.stringify(obj));
 }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type' });
+    const cors = corsHeaders(req.headers.origin, ALLOWED_ORIGINS);
+    // A page from https://www.voicecoin.org calling this gateway on 127.0.0.1 is a private-network request;
+    // Chromium asks for this header in the preflight.
+    const pna = cors['access-control-allow-origin'] && req.headers['access-control-request-private-network'] === 'true' ? { 'access-control-allow-private-network': 'true' } : {};
+    res.writeHead(cors['access-control-allow-origin'] ? 204 : 403, { ...cors, ...pna, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' });
     return res.end();
   }
+  if (url.pathname === '/healthz') {
+    const ok = idx.ready;
+    return send(res, ok ? 200 : 503, { ok, height: idx.height, synced: lastSyncOk });
+  }
+  const rl = limiter.take(rateKey(clientIp(req, TRUST_HOPS)));
+  if (!rl.ok) return send(res, 429, { error: 'rate limited' }, { 'retry-after': String(rl.retryAfter) });
   for (const [method, re, fn] of routes) {
     const m = url.pathname.match(re);
     if (!m || req.method !== method) continue;
     try {
-      if (!idx.ready && !url.pathname.startsWith('/api/tip')) throw new HttpError(503, 'index is starting');
+      // Size first, readiness second: an oversized POST is 413 even while the node is down.
+      // Declared size first (no read needed), then the streamed size (chunked bodies), then readiness.
+      const pre = preflight({ method, pathname: url.pathname, contentLength: req.headers['content-length'], ready: true });
+      if (pre) throw new HttpError(pre.status, pre.error);
+      let raw = '';
+      if (method === 'POST') {
+        const max = bodyLimit(url.pathname);
+        const chunks = []; let size = 0;
+        for await (const c of req) { size += c.length; if (size > max) throw new HttpError(413, 'body too large'); chunks.push(c); }
+        raw = Buffer.concat(chunks).toString('utf8');
+      }
+      const notReady = preflight({ method: 'GET', pathname: url.pathname, ready: idx.ready });
+      if (notReady) throw new HttpError(notReady.status, notReady.error);
       let body;
       if (method === 'POST') {
-        let raw = '';
-        for await (const c of req) { raw += c; if (raw.length > 1_000_000) throw new HttpError(413, 'body too large'); }
         try { body = raw ? JSON.parse(raw) : {}; } catch { throw new HttpError(400, 'invalid JSON'); }
       }
       return send(res, 200, await fn(m.slice(1), body, url.searchParams));
     } catch (e) {
-      if (e instanceof HttpError) return send(res, e.status, { error: e.message });
-      if (e instanceof RpcError) return send(res, 400, { error: e.message, code: e.code });
-      console.error('[gateway]', e);
-      return send(res, 500, { error: 'internal error' });
+      const out = errorResponse(e);
+      if (out.status >= 500) console.error('[gateway]', url.pathname, e.message);
+      return send(res, out.status, out.body);
     }
   }
   send(res, 404, { error: 'not found' });

@@ -48,8 +48,8 @@ export function Home() {
           <li>
             <span className="n">01</span>
             <h3>Get a wallet</h3>
-            <p>Run Voicecoin Core on your computer, or open the web wallet here. Your keys stay on your device.</p>
-            <div className="row"><Link className="pill" to="/download">Download</Link><Link className="pill alt" to="/wallet">Web wallet</Link></div>
+            <p>Run Voicecoin Qt, the desktop wallet with its own full node. Or open the web wallet here: keys stay in this browser, and balances and names come from your own node.</p>
+            <div className="row"><Link className="pill" to="/download">Get Voicecoin Qt</Link><Link className="pill alt" to="/wallet">Web wallet</Link></div>
           </li>
           <li>
             <span className="n">02</span>
@@ -60,14 +60,14 @@ export function Home() {
           <li>
             <span className="n">03</span>
             <h3>Register a .voice name</h3>
-            <p>Reserve the name, wait 12 blocks, then complete the registration. It lasts a year and renews with any update.</p>
+            <p>Reserve the name, wait 12 blocks, then complete the registration, in Voicecoin Qt or in the web wallet connected to your node. It lasts a year and renews with any update.</p>
             <div className="row"><Link className="pill" to="/search">Find a name</Link></div>
           </li>
           <li>
             <span className="n">04</span>
             <h3>See it on the chain</h3>
-            <p>Look up blocks, transactions and names in the explorer, read straight from a Voicecoin node.</p>
-            <div className="row"><Link className="pill" to="/explorer">Explorer</Link></div>
+            <p>Look up blocks, transactions and names in the explorer. It reads your own node: run the gateway next to it and connect this page.</p>
+            <div className="row"><Link className="pill" to="/explorer">Explorer</Link><Link className="pill alt" to="/node">Connect your node</Link></div>
           </li>
         </ol>
       </section>
@@ -80,6 +80,7 @@ export function Home() {
             <details><summary>What happens when a name expires?</summary><p>A name lives about one year (52,560 blocks) after its last update. Renewing is an update with the same value. If it lapses, anyone can register it.</p></details>
             <details><summary>How is Voicecoin mined?</summary><p>By merged mining with Namecoin: a pool mining Namecoin can mine Voicecoin with the same work. See <Link to="/mining">Mining</Link>.</p></details>
             <details><summary>Is a voiceprint audio?</summary><p>No. It is a short speaker embedding, not a recording. Once inscribed it is public and permanent.</p></details>
+            <details><summary>Does voicecoin.org run a node for me?</summary><p>No. There is no hosted API. Name search, balances, registration and the explorer work through Voicecoin Qt, or through a small gateway you run next to your own node (see <Link to="/download">Download</Link>). Creating a wallet, addresses and signing messages work here without a node.</p></details>
             <details><summary>Where are my keys?</summary><p>Only on your device. The web wallet encrypts them with your passphrase in this browser and sends the network signed transactions only. Keep your recovery phrase offline.</p></details>
           </div>
         </div>

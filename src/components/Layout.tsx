@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Search, Wallet as WalletIcon } from 'lucide-react'
 import { useWallet } from '../state/wallet'
+import { isOffline } from '../lib/offline'
 import { Avatar, VC } from './ui'
 
 function WalletButton() {
@@ -13,7 +14,7 @@ function WalletButton() {
   const addr = w.wallet.receiveKey().address
   return (
     <button className="wallet-btn" onClick={() => navigate('/wallet')} title={addr}>
-      <span className="bal" data-testid="header-balance">{VC(w.wallet.balance.confirmed + w.wallet.balance.unconfirmed)}</span>
+      <span className="bal" data-testid="header-balance">{isOffline(w.wallet.backend) ? `${addr.slice(0, 7)}…${addr.slice(-4)}` : VC(w.wallet.balance.confirmed + w.wallet.balance.unconfirmed)}</span>
       <Avatar seed={addr} size={28} className="av" />
     </button>
   )
@@ -21,12 +22,14 @@ function WalletButton() {
 
 function NetworkPill() {
   const w = useWallet()
+  const label = w.node === 'online' ? w.net?.label : w.node === 'connecting' ? 'Connecting' : w.node === 'unreachable' ? 'Node not answering' : 'No node'
+  const title = w.node === 'online' ? `Connected to Voicecoin ${w.net?.label}` : 'Chain features need a Voicecoin node: set one up here'
   return (
-    <span className="net-pill" title={w.online ? `Connected to Voicecoin ${w.net?.label}` : 'Gateway unreachable'}>
-      <span className={`dot ${w.online ? '' : 'off'}`} />
-      <span className="lbl">{w.online ? w.net?.label : 'Offline'}</span>
-      {w.online && <span data-testid="tip">#{w.tip.toLocaleString()}</span>}
-    </span>
+    <Link to="/node" className="net-pill" title={title} data-testid="net-pill">
+      <span className={`dot ${w.node === 'online' ? '' : 'idle'}`} />
+      <span className="lbl">{label}</span>
+      {w.node === 'online' && <span data-testid="tip">#{w.tip.toLocaleString()}</span>}
+    </Link>
   )
 }
 
@@ -75,7 +78,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
           <div><h4>Get started</h4><Link to="/download">Download</Link><Link to="/wallet">Web wallet</Link><Link to="/mining">Mining</Link></div>
           <div><h4>Names</h4><Link to="/search">Register a name</Link><Link to="/names">My names</Link><Link to="/voiceid">VoiceID lookup</Link></div>
-          <div><h4>Resources</h4><Link to="/explorer">Explorer</Link><a href="https://github.com/voicecoin" target="_blank" rel="noreferrer">GitHub</a></div>
+          <div><h4>Resources</h4><Link to="/explorer">Explorer</Link><Link to="/verify">Verify a signature</Link><a href="https://github.com/voicecoin" target="_blank" rel="noreferrer">GitHub</a></div>
         </div>
         <div className="container vc-foot-bottom">© {new Date().getFullYear()} Voicecoin · voicecoin.org{w.net && w.net.id !== 'main' ? ` · ${w.net.label}: coins have no value` : ''}</div>
       </footer>
