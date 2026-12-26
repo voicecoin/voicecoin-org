@@ -123,14 +123,26 @@ describe('reorg safety', () => {
     expect(idx.utxos.size).toBe(0)
   })
 
-  it('handles thousands of inputs in one block quickly (Set, not O(n^2))', () => {
-    const idx = createIndex()
-    const n = 20_000
-    applyBlock(idx, { time: 1, tx: [{ txid: A, vin: [{ coinbase: '00' }], vout: Array.from({ length: n }, (_, i) => out(i, P2PKH, 0.001)) }] }, 0, 'h0')
-    const t0 = performance.now()
-    applyBlock(idx, { time: 2, previousblockhash: 'h0', tx: [{ txid: B, vin: Array.from({ length: n }, (_, i) => ({ txid: A, vout: i })), vout: [out(0, P2, 19)] }] }, 1, 'h1')
-    expect(performance.now() - t0).toBeLessThan(1000)
-    expect(idx.byAddr.keys(P2PKH).size).toBe(0)
+  // Linear, not O(n^2): measured as this process's own CPU time (process.cpuUsage), so other
+  // load on the machine does not count, and as growth from n to 8n (linear ~8x, quadratic ~64x)
+  // rather than a fixed wall-clock budget. Median of 3 runs per size.
+  it('handles thousands of inputs in one block in linear time (Set, not O(n^2))', () => {
+    const spendCpuMs = (n: number) => {
+      const idx = createIndex()
+      applyBlock(idx, { time: 1, tx: [{ txid: A, vin: [{ coinbase: '00' }], vout: Array.from({ length: n }, (_, i) => out(i, P2PKH, 0.001)) }] }, 0, 'h0')
+      const block = { time: 2, previousblockhash: 'h0', tx: [{ txid: B, vin: Array.from({ length: n }, (_, i) => ({ txid: A, vout: i })), vout: [out(0, P2, 19)] }] }
+      const c0 = process.cpuUsage()
+      applyBlock(idx, block, 1, 'h1')
+      const c = process.cpuUsage(c0)
+      expect(idx.byAddr.keys(P2PKH).size).toBe(0)
+      return (c.user + c.system) / 1000
+    }
+    const median = (n: number) => [spendCpuMs(n), spendCpuMs(n), spendCpuMs(n)].sort((x, y) => x - y)[1]
+    spendCpuMs(2_000) // warm up the JIT
+    const small = Math.max(median(5_000), 1) // floor 1 ms so a very fast run cannot inflate the ratio
+    const big = median(40_000)
+    expect(big / small).toBeLessThan(24)
+    expect(big).toBeLessThan(3_000) // generous: under 100 ms of CPU when linear, ~8 s when quadratic
   })
 })
 
