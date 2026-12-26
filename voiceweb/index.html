@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN" class="l-zh">
+<head>
+<!--#head-->
+<title>Voicecoin · 你的声音，值得永久珍藏 · Your voice is worth keeping forever</title>
+<meta name="description" content="Voicecoin is a name chain that records voiceprints permanently and resolves .voice names to them. It records; it does not certify." />
+<link rel="canonical" href="https://www.voiceweb.org/" />
+<meta property="og:url" content="https://www.voiceweb.org/" />
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body data-page="home">
+<!--#header-->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-text">
+      <h1>Voicecoin</h1>
+      <p class="tagline"><span class="zh">铭记声音，不认证任何人。</span><span class="en">We record voices. We certify no one.</span></p>
+      <p class="sub"><span class="zh"><code>.voice</code> 名字 · 永久声纹铭文 · CPU 挖矿 · 总量 210 亿</span><span class="en"><code>.voice</code> names · permanent voiceprint inscriptions · CPU mining · 21 billion total</span></p>
+      <p class="hero-actions">
+        <a class="btn btn-light" href="/voiceid.html"><span class="zh">查询 VoiceID</span><span class="en">Look up a VoiceID</span></a>
+        <a class="btn btn-ghost" href="/download.html"><span class="zh">下载</span><span class="en">Download</span></a>
+      </p>
+      <div class="anim" aria-hidden="true">
+        <img data-spinner src="/img/spinner/spinner-000.png" width="32" height="32" alt="" />
+        <span class="zh">解析中：alice.voice</span><span class="en">resolving alice.voice</span>
+      </div>
+    </div>
+    <div class="hero-thumb">
+      <img src="/img/welcome-img-2.svg" width="418" height="416" alt="" />
+    </div>
+  </div>
+</section>
+<main>
+  <section id="ideal" class="ideal-block" aria-label="Voicecoin ideal">
+<!--#ideal-->
+  </section>
+
+  <section id="how" class="center">
+    <h2><span class="zh">怎么运作</span><span class="en">How it works</span></h2>
+    <div class="flow" role="img" aria-label="alice.voice points to vi:sha256, which holds the voiceprint">
+      <div class="node">
+        <code>alice.voice</code>
+        <p><span class="zh">名字（VoiceID）。有效一年，由主人续期。</span><span class="en">The name (VoiceID). Valid one year, renewed by its holder.</span></p>
+      </div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="node">
+        <code>vi:&lt;sha256&gt;</code>
+        <p><span class="zh">铭文。键是声纹内容的哈希，内容无法更改。</span><span class="en">The inscription. Its key is the hash of the content, so the content cannot change.</span></p>
+      </div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="node">
+        <code>voiceprint</code>
+        <p><span class="zh">声纹模板（不是录音）。写入区块后永久保存。</span><span class="en">The voiceprint template (not audio). Kept forever once in a block.</span></p>
+      </div>
+    </div>
+    <p>
+      <span class="zh">链只记录和解析：哪个名字指向哪一枚声纹。它不判断这是谁的声音。签名只说明这条记录是由该域名的密钥发布的，不说明是谁在说话。</span>
+      <span class="en">The chain only records and resolves which name points to which voiceprint. It does not judge whose voice it is. A signature only shows that the domain's key published the record, not who spoke.</span>
+    </p>
+    <p class="callout">
+      <span class="zh">铭文公开且永久。任何人都能看到，也无法删除。上链前请想清楚。</span>
+      <span class="en">Inscriptions are public and permanent. Anyone can read them and no one can delete them. Think before you inscribe.</span>
+    </p>
+    <p><a class="btn" href="/voiceid.html"><span class="zh">查询一个 VoiceID</span><span class="en">Look up a VoiceID</span></a></p>
+  </section>
+</main>
+<section class="video-section" id="video">
+  <div class="wrap">
+    <video controls preload="none" playsinline poster="/img/splash.png" width="1070" height="602" src="https://www.voiceweb.org/video/video-1.mp4">
+      <a href="https://www.voiceweb.org/video/video-1.mp4">video-1.mp4</a>
+    </video>
+    <p class="note"><span class="zh">VoiceWeb 原站视频（2018）。</span><span class="en">The original VoiceWeb video (2018).</span></p>
+  </div>
+</section>
+<!--#footer-->
+</body>
+</html>

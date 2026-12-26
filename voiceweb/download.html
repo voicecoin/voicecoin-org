@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN" class="l-zh">
+<head>
+<!--#head-->
+<title>下载 · Download · Voicecoin</title>
+<meta name="description" content="Download voicecoin-qt, open the web wallet, and verify release signatures." />
+<link rel="canonical" href="https://www.voiceweb.org/download.html" />
+<meta property="og:url" content="https://www.voiceweb.org/download.html" />
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body data-page="download">
+<!--#header-->
+<main>
+  <section>
+    <h1><span class="zh">下载</span><span class="en">Download</span></h1>
+    <p class="callout">
+      <span class="zh">还没有正式发布。发布前，这里的按钮不可用。不要从其他网站下载自称是 Voicecoin 的程序。</span>
+      <span class="en">Nothing is released yet. Until then the buttons below are disabled. Do not download programs that claim to be Voicecoin from other sites.</span>
+    </p>
+    <p class="callout">
+      <span class="zh">测试网的币没有价值，只用来测试。Voicecoin 的任何人都不会向你索要助记词或私钥。</span>
+      <span class="en">Testnet coins have no value; they are for testing only. No one from Voicecoin will ever ask for your recovery phrase or private key.</span>
+    </p>
+    <div class="cards">
+      <div class="card" id="qt">
+        <h3>voicecoin-qt</h3>
+        <p><span class="zh">桌面钱包和完整节点。自己保管密钥，自己验证链。</span><span class="en">Desktop wallet and full node. You hold your keys and check the chain yourself.</span></p>
+        <p>
+          <a class="btn" aria-disabled="true" role="link">macOS</a>
+          <a class="btn" aria-disabled="true" role="link">Windows</a>
+          <a class="btn" aria-disabled="true" role="link">Linux</a>
+        </p>
+        <p class="note"><span class="zh">即将发布</span><span class="en">Coming soon</span></p>
+      </div>
+      <div class="card" id="web-wallet">
+        <h3><span class="zh">网页钱包</span><span class="en">Web wallet</span></h3>
+        <p><span class="zh">在浏览器里管理 <code>.voice</code> 名字。密钥只保存在你的设备上。</span><span class="en">Manage <code>.voice</code> names in the browser. Keys stay on your device.</span></p>
+        <p><a class="btn" href="https://www.voicecoin.org/wallet"><span class="zh">打开网页钱包</span><span class="en">Open the web wallet</span></a></p>
+        <p class="note"><span class="zh">开发中。不要在浏览器钱包里存放大额资金。</span><span class="en">In development. Do not keep large amounts in a browser wallet.</span></p>
+      </div>
+      <div class="card" id="node">
+        <h3>voicecoind</h3>
+        <p><span class="zh">命令行节点和 <code>voicecoin-cli</code>，适合服务器。随 voicecoin-qt 一起发布。</span><span class="en">Command-line node and <code>voicecoin-cli</code> for servers. Ships with voicecoin-qt.</span></p>
+        <p><a class="btn" href="/docs.html#node"><span class="zh">运行节点</span><span class="en">Run a node</span></a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="verify">
+    <h2><span class="zh">验证发布签名</span><span class="en">Verify the release signatures</span></h2>
+    <p>
+      <span class="zh">每个版本都附带 <code>SHA256SUMS</code> 和它的签名 <code>SHA256SUMS.asc</code>。安装前请先验证，两步都通过才使用。</span>
+      <span class="en">Each release comes with <code>SHA256SUMS</code> and its signature <code>SHA256SUMS.asc</code>. Verify before you install, and only use the file if both steps pass.</span>
+    </p>
+    <h3><span class="zh">1. 检查签名</span><span class="en">1. Check the signature</span></h3>
+<pre><code>gpg --import voicecoin-release-keys.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS</code></pre>
+    <p class="note">
+      <span class="zh">应显示 “Good signature”，且指纹与发布密钥一致。发布密钥指纹将在首次发布时公布在这里和源码仓库中。</span>
+      <span class="en">Expect "Good signature" from a key whose fingerprint matches the release key. The fingerprint will be published here and in the source repository with the first release.</span>
+    </p>
+    <h3><span class="zh">2. 检查文件哈希</span><span class="en">2. Check the file hash</span></h3>
+<pre><code>shasum -a 256 --ignore-missing -c SHA256SUMS   # macOS / Linux
+certutil -hashfile voicecoin-qt-setup.exe SHA256   # Windows</code></pre>
+    <p class="note">
+      <span class="zh">签名只说明文件由发布密钥签过，未被改动。更稳妥的做法是自己从源码编译。</span>
+      <span class="en">A signature shows the file was signed by the release key and not changed since. Building from source yourself is stronger still.</span>
+    </p>
+  </section>
+</main>
+<!--#footer-->
+</body>
+</html>
