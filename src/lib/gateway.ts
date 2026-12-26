@@ -99,8 +99,9 @@ export class GatewayBackend implements Backend {
   }
 
   async listUnspent(script: Uint8Array): Promise<Utxo[]> {
-    const list = await api<{ txid: string; vout: number; value: string; script: string; height: number | null }[]>(`/script/${bytesToHex(script)}/utxos`);
-    return list.map((u) => ({ txid: u.txid, vout: u.vout, value: BigInt(u.value), script: hexToBytes(u.script), height: u.height }));
+    // height is absent for a mempool output; coinbase marks outputs that need COINBASE_MATURITY.
+    const list = await api<{ txid: string; vout: number; value: string; script: string; height?: number | null; coinbase?: boolean }[]>(`/script/${bytesToHex(script)}/utxos`);
+    return list.map((u) => ({ txid: u.txid, vout: u.vout, value: BigInt(u.value), script: hexToBytes(u.script), height: typeof u.height === 'number' ? u.height : null, coinbase: u.coinbase === true }));
   }
 
   getHistory(script: Uint8Array): Promise<HistoryEntry[]> {

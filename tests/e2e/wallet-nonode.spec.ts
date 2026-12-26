@@ -28,7 +28,10 @@ test('wallet works without a node: create, address, sign, verify, unlock', async
   expect(addr).toMatch(/^vc1[02-9ac-hj-np-z]+$/)
   await expect(page.getByTestId('balance-needs-node')).toBeVisible()
 
-  // Sign and verify in the wallet page
+  // Sign and verify in the wallet page. The signer shown is the receive key's P2PKH ('v...')
+  // address, the only type voicecoind verifymessage accepts (regression: it used to be vc1...).
+  const signer = (await page.getByTestId('sign-address').innerText()).trim()
+  expect(signer).toMatch(/^v[1-9A-HJ-NP-Za-km-z]{25,34}$/)
   await page.getByTestId('sign-message').fill('I hold this address')
   await page.getByTestId('sign').click()
   const sig = (await page.getByTestId('signature').innerText()).trim()
@@ -38,9 +41,13 @@ test('wallet works without a node: create, address, sign, verify, unlock', async
 
   // Verify on /verify (in-app navigation keeps the wallet unlocked)
   await page.getByRole('link', { name: 'Verify a signature' }).first().click()
-  await page.getByTestId('verify-address').fill(addr)
+  await page.getByTestId('verify-address').fill(signer)
   await page.getByTestId('verify-text').fill('I hold this address')
   await page.getByTestId('verify-signature').fill(sig)
+  await page.getByTestId('verify').click()
+  await expect(page.getByTestId('verify-result')).toHaveText(`Valid: signed by ${signer}.`)
+  // Same key: the bech32 receive address still verifies here (old web signatures keep working).
+  await page.getByTestId('verify-address').fill(addr)
   await page.getByTestId('verify').click()
   await expect(page.getByTestId('verify-result')).toHaveText(`Valid: signed by ${addr}.`)
   await page.getByTestId('verify-text').fill('I hold this address!')

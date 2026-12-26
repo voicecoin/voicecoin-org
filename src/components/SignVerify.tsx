@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PenLine, ShieldCheck } from 'lucide-react'
-import { signMessageB64, verifyMessage, verifyVoiceprint, type VoiceprintCheck } from '../lib/offline'
+import { messageSigningAddress, signMessageB64, verifyMessage, verifyVoiceprint, type VoiceprintCheck } from '../lib/offline'
 import { useWallet } from '../state/wallet'
 import { Alert } from './ui'
 
@@ -10,12 +10,14 @@ export function SignPanel() {
   const w = useWallet()
   const wallet = w.wallet!
   const key = wallet.receiveKey()
+  // P2PKH form of the receive key: the only address type the node's verifymessage accepts.
+  const signer = messageSigningAddress(key)
   const [msg, setMsg] = useState('')
   const [sig, setSig] = useState('')
   return (
     <div className="panel" data-testid="sign-panel">
       <h3><PenLine size={16} /> Sign a message</h3>
-      <p className="hint">Proves you hold <span className="mono small">{key.address}</span>. Done in this browser, no node needed. <Link to="/verify">Verify a signature</Link></p>
+      <p className="hint">Proves you hold <span className="mono small" data-testid="sign-address">{signer}</span>, the legacy form of your receive key, so voicecoin-qt and voicecoin-cli can verify it too. Done in this browser, no node needed. <Link to="/verify">Verify a signature</Link></p>
       <div className="stack">
         <textarea className="textarea" rows={2} value={msg} onChange={(e) => { setMsg(e.target.value); setSig('') }} placeholder="Message" data-testid="sign-message" />
         <button className="btn" disabled={!msg} data-testid="sign" onClick={() => setSig(signMessageB64(msg, wallet.account.privateKey(key.chain, key.index)))}>Sign</button>
