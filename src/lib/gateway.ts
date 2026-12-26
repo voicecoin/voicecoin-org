@@ -4,6 +4,7 @@ import { BackendError, type Backend, type ChainTip, type HistoryEntry, type Name
 import { NETWORKS, type Network, type NetworkId } from '../core/networks';
 import { bytesToHex, hexToBytes } from '../core/bytes';
 import { checkFeeRate } from './feeguard';
+import type { SubdomainCheck } from '../core/subdomains';
 
 // There is no public Voicecoin API. Chain features talk to a gateway the user runs next to
 // their own node (server/gateway.mjs), chosen on the /node page and kept in localStorage.
@@ -81,7 +82,11 @@ const NODE_CHAIN: Record<string, NetworkId> = { main: 'main', test: 'test', regt
 export interface NameWire {
   name: string; value: string; txid: string; vout: number; height: number; script: string;
   expired: boolean; expiresIn: number | null; address: string | null;
+  /** Gateway's D3-B verdict for a subdomain (server/subdomains.mjs). The wallet re-checks it itself. */
+  subdomain?: SubdomainCheck | { name: string; parent: string; status: 'unknown'; error: string };
 }
+
+const toRecord = (r: NameWire): NameRecord => ({ name: r.name, value: hexToBytes(r.value), txid: r.txid, vout: r.vout, height: r.height, script: hexToBytes(r.script), expired: r.expired })
 
 export class GatewayBackend implements Backend {
   readonly kind = 'gateway' as const;
@@ -123,8 +128,11 @@ export class GatewayBackend implements Backend {
 
   async nameShow(name: string): Promise<NameRecord | null> {
     const r = await nameWire(name);
-    if (!r) return null;
-    return { name: r.name, value: hexToBytes(r.value), txid: r.txid, vout: r.vout, height: r.height, script: hexToBytes(r.script), expired: r.expired };
+    return r ? toRecord(r) : null;
+  }
+
+  async subdomainsOf(parent: string): Promise<NameRecord[]> {
+    return (await subdomainsWire(parent)).map(toRecord);
   }
 }
 
@@ -135,4 +143,9 @@ export async function nameWire(name: string): Promise<NameWire | null> {
     if (e instanceof BackendError && e.code === '404') return null;
     throw e;
   }
+}
+
+/** Unexpired subdomains of `parent` ("dns:<label>.voice") with the gateway's verdict. */
+export function subdomainsWire(parent: string): Promise<NameWire[]> {
+  return api<NameWire[]>(`/names/subs/${encodeURIComponent(parent)}`);
 }

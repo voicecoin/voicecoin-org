@@ -75,6 +75,11 @@ export interface Backend {
   broadcast(raw: Uint8Array): Promise<string>;
   /** Latest state of a name, or null if it was never registered. */
   nameShow(name: string): Promise<NameRecord | null>;
+  /**
+   * Every subdomain dns:<sub>.<label>.voice of `parent` ("dns:<label>.voice") the chain
+   * knows, expired ones included (flagged). Optional: ElectrumX cannot list names.
+   */
+  subdomainsOf?(parent: string): Promise<NameRecord[]>;
 }
 
 export class BackendError extends Error {

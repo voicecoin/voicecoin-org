@@ -14,6 +14,8 @@ import { useWallet } from '../state/wallet'
 import { Review } from '../components/Review'
 import { VoiceprintPanel, VoiceprintRecord } from '../components/VoiceprintPanel'
 import { Alert, Avatar, Mono, NameText, Spinner, VC, useAction } from '../components/ui'
+import { SubdomainsWarning } from '../components/SubdomainsWarning'
+import { hiddenReason } from '../core/subdomains'
 
 export function NamePage() {
   const { name: param = '' } = useParams()
@@ -41,6 +43,8 @@ export function NamePage() {
   const mine = wallet?.ownedName(d.name)
   const available = !rec || rec.expired
   const owner = rec && w.net ? scriptToAddress(addressScript(hexToBytes(rec.script)), w.net) : null
+  // D3-B: a subdomain the resolver hides (older than its parent's current owner) shows no records.
+  const hidden = rec && !rec.expired && rec.subdomain && rec.subdomain.status !== 'live' ? rec.subdomain : null
 
   return (
     <div className="page container">
@@ -53,6 +57,7 @@ export function NamePage() {
             {pending?.revealTxid && !mine?.confirmed && <span className="badge warn" data-testid="name-status">Registering</span>}
             {!pending && available && <span className="badge ok" data-testid="name-status">Available</span>}
             {!available && !pending && <span className="badge taken" data-testid="name-status">Registered</span>}
+            {hidden && <span className="badge warn" data-testid="name-hidden">Hidden</span>}
             {mine && <span className="badge you">You</span>}
           </div>
         </div>
@@ -60,7 +65,8 @@ export function NamePage() {
 
       <div className="two-col">
         <div>
-          {pending ? <PendingPanel p={pending} /> : available ? <RegisterPanel d={d} /> : <RecordPanel rec={rec!} owner={owner} />}
+          {!d.parent && !pending && <SubdomainsWarning parent={d.name} who={mine ? 'holder' : 'buyer'} />}
+          {pending ? <PendingPanel p={pending} /> : available ? <RegisterPanel d={d} /> : hidden ? <HiddenPanel check={hidden} /> : <RecordPanel rec={rec!} owner={owner} />}
           {mine && !pending && <ManagePanel name={d.name} />}
           {mine?.confirmed && !pending && !d.parent && <VoiceprintPanel domain={d.domain} />}
         </div>
@@ -150,6 +156,16 @@ function PendingPanel({ p }: { p: PendingName }) {
         })}>{a.busy ? <Spinner /> : <Check size={16} />} Complete registration</button>
       ))}
       {a.error && <Alert>{a.error}</Alert>}
+    </div>
+  )
+}
+
+function HiddenPanel({ check }: { check: NonNullable<NameWire['subdomain']> }) {
+  return (
+    <div className="panel" data-testid="hidden-panel">
+      <h3>Not resolved</h3>
+      <p style={{ color: '#b45309', fontWeight: 600 }}>{check.status === 'unknown' ? `Its parent could not be checked (${'error' in check ? check.error : ''}), so it is not resolved.` : hiddenReason(check)}</p>
+      <p className="hint">The name is still on chain and its holder can still renew it. This site, the wallet and the gateway resolve nothing from it.</p>
     </div>
   )
 }

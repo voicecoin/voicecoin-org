@@ -16,6 +16,7 @@ import {
   buildNameNew,
   buildNameUpdate,
   buildSubdomainFirstUpdate,
+  SUBDOMAIN_PROOF_AMOUNT,
   isNameCoin,
   isImmature,
   BuildError,
@@ -27,6 +28,7 @@ import {
 import { NAME_LOCKED_AMOUNT, type Network } from './networks';
 import { SALT_BYTES, expiry, isVoiceprintName, parseDomain, type Expiry } from './names';
 import { attribute, buildInscription, parseVoiceID, serializeVoiceID, type Attribution, type Inscription, type Mark } from './voiceprint';
+import { cachedLookup, checkSubdomain, parentOf, parseNameOutput, type ChainTx, type SubdomainCheck, type TxLookup } from './subdomains';
 import { Kind, MAX_WALLET_PARTS, attribute3, build3, encodeSound, encodeText, isV3, joinSound, joinText, parse3, planParts, walk3, type Built3, type Codec, type Resolved3, type Sound } from './inscription3';
 
 /** A name registration between commit and reveal. Stored inside the encrypted vault. */
@@ -46,6 +48,8 @@ export interface PendingName {
   linkDomain?: string;
   /** Shown in the pending list, e.g. "Text, part 2 of 3". */
   label?: string;
+  /** For a subdomain: output of the commit tx that pays the parent's owner script (the reveal spends it as proof). */
+  proofVout?: number;
 }
 
 export interface OwnedName {
@@ -74,6 +78,17 @@ export interface Balance {
   immature: bigint;
 }
 
+/** A subdomain under a parent, with the D3-B resolver verdict (src/subdomains.ts). */
+export interface SubdomainView {
+  name: string;
+  /** Held by this wallet. */
+  ours: boolean;
+  expired: boolean;
+  check: SubdomainCheck | null;
+  /** Set when the check could not run (history unavailable): treated as hidden. */
+  error?: string;
+}
+
 export interface VoiceIDView {
   domain: string;
   record: NameRecord | null;
@@ -83,6 +98,8 @@ export interface VoiceIDView {
   /** When the VoiceID points at a v3 text or sound inscription. */
   inscription?: InscriptionView;
   error?: string;
+  /** Set for a subdomain the resolver hides (D3-B): no records are resolved from it. */
+  hidden?: SubdomainCheck;
 }
 
 /** A resolved v3 inscription (text or sound), all parts. */
@@ -364,7 +381,11 @@ export class Wallet {
     if (!(await this.isAvailable(name))) throw new BuildError(`${name.replace(/^dns:/, '')} is already taken.`);
     const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
     const ownerScript = this.nameOwnerScript();
-    const draft = buildNameNew({ name, salt, ownerScript, coins: this.spendable, feeRate, changeScript: this.changeScript() }, this.signer);
+    // A subdomain reveal must spend a plain coin of the parent's owner (node rule); create it with the commit.
+    const parentName = k === 'subdomain' ? parseDomain(name).parent! : null;
+    const proofScript = parentName ? addressScript(this.ownedName(parentName)!.coin.script) : null;
+    const extraOutputs = proofScript ? [{ value: SUBDOMAIN_PROOF_AMOUNT, script: proofScript }] : [];
+    const draft = buildNameNew({ name, salt, ownerScript, coins: this.spendable, feeRate, changeScript: this.changeScript(), extraOutputs }, this.signer);
     const vout = draft.tx.outputs.findIndex((o) => parseNameScript(o.script)?.op.op === 'name_new');
     const pending: PendingName = {
       name,
@@ -375,6 +396,7 @@ export class Wallet {
       kind: k,
       createdAt: Date.now(),
       linkDomain,
+      ...(proofScript ? { proofVout: draft.tx.outputs.findIndex((o, i) => i !== vout && equalBytes(o.script, proofScript)) } : {}),
     };
     return { draft, pending };
   }
@@ -392,7 +414,7 @@ export class Wallet {
     }
   }
 
-  /** Step 2: reveal. For a subdomain, the parent name output is spent and re-created in the same tx. */
+  /** Step 2: reveal. For a subdomain, the tx also spends a plain coin of the parent's owner (proof, node rule). */
   draftReveal(p: PendingName, feeRate: bigint): Draft {
     const nameNewCoin = this.nameNewCoin(p);
     if (!nameNewCoin) throw new BuildError('The commit transaction is not in this wallet (yet).');
@@ -412,10 +434,12 @@ export class Wallet {
       const parentName = parseDomain(p.name).parent!;
       const parent = this.ownedName(parentName);
       if (!parent) throw new BuildError(`You no longer hold ${parentName.slice(4)}.`);
-      return buildSubdomainFirstUpdate(
-        { ...common, parent: { name: parentName, value: parent.value, coin: parent.coin, script: addressScript(parent.coin.script) } },
-        this.signer,
-      );
+      const owner = addressScript(parent.coin.script);
+      const proofCoin =
+        this.spendable.find((c) => c.txid === p.newTxid && c.vout === p.proofVout && equalBytes(c.script, owner)) ??
+        this.spendable.find((c) => equalBytes(c.script, owner));
+      if (!proofCoin) throw new BuildError(`No coin at the address that holds ${parentName.slice(4)} to prove you hold it. Send a small amount to ${scriptToAddress(owner, this.net) ?? 'that address'} first.`);
+      return buildSubdomainFirstUpdate({ ...common, proofCoin }, this.signer);
     }
     return buildNameFirstUpdate(common, this.signer);
   }
@@ -470,6 +494,82 @@ export class Wallet {
     );
   }
 
+  /* ---------------- subdomains (D3 option B) ---------------- */
+
+  /** Transactions for the resolver: raw tx from the backend, height from the owner script's history. */
+  private txLookup(): TxLookup {
+    const hist = new Map<string, Promise<Map<string, number | null>>>();
+    const heightOf = async (script: string, txid: string): Promise<number | null> => {
+      let p = hist.get(script);
+      if (!p) {
+        p = this.backend.getHistory(hexToBytes(script)).then((l) => new Map(l.map((e) => [e.txid, e.height] as const)));
+        hist.set(script, p);
+      }
+      const m = await p;
+      if (!m.has(txid)) throw new BuildError(`The backend has no history entry for ${txid}.`);
+      return m.get(txid) ?? null;
+    };
+    return cachedLookup(async (txid): Promise<ChainTx> => {
+      const tx = parseTx(await this.backend.getTransaction(txid));
+      const vout = tx.outputs.map((o) => bytesToHex(o.script));
+      const named = vout.map(parseNameOutput).find((o) => o && o.op !== 'name_new');
+      // Heights are only needed for name operations; a plain proof coin's tx gets null.
+      const height = named ? await heightOf(named.owner, txid) : null;
+      const vin = tx.inputs.map((i) => (/^0{64}$/.test(i.txid) ? {} : { txid: i.txid, vout: i.vout }));
+      return { height, vin, vout };
+    });
+  }
+
+  /** The D3-B verdict for subdomain `name` (record `rec`, fetched if omitted). */
+  async subdomainCheck(name: string, rec?: NameRecord | null): Promise<SubdomainCheck> {
+    const parent = parentOf(name);
+    if (!parent) throw new BuildError(`${name} is not a subdomain.`);
+    const r = rec ?? (await this.backend.nameShow(name));
+    if (!r) throw new BuildError(`${name.replace(/^dns:/, '')} is not registered.`);
+    const pr = await this.backend.nameShow(parent);
+    return checkSubdomain(name, r, pr, this.txLookup());
+  }
+
+  /** Owner script a resolver uses for `name`: null when unregistered, expired, or a hidden subdomain. */
+  async resolvedOwner(name: string): Promise<Uint8Array | null> {
+    const r = await this.backend.nameShow(name);
+    if (!r || r.expired) return null;
+    if (parentOf(name)) {
+      try {
+        if ((await this.subdomainCheck(name, r)).status !== 'live') return null;
+      } catch {
+        return null;
+      }
+    }
+    return addressScript(r.script);
+  }
+
+  /**
+   * Existing (unexpired) subdomains of `parent`, with the resolver verdict. For a buyer
+   * this is the warning list: they belong to someone else and will be hidden once the
+   * buyer holds the parent. Needs a backend that can list names (gateway, mock).
+   */
+  async subdomainsOf(parent: string): Promise<SubdomainView[] | null> {
+    if (!this.backend.subdomainsOf) return null;
+    const p = parseDomain(parent);
+    if (p.parent) throw new BuildError('Subdomains have no subdomains.');
+    const list = await this.backend.subdomainsOf(p.name);
+    const get = this.txLookup();
+    const pr = await this.backend.nameShow(p.name);
+    const out: SubdomainView[] = [];
+    for (const r of list) {
+      if (r.expired) continue;
+      const v: SubdomainView = { name: r.name, ours: this.coins.some((c) => c.txid === r.txid && c.vout === r.vout), expired: r.expired, check: null };
+      try {
+        v.check = await checkSubdomain(r.name, r, pr, get);
+      } catch (e) {
+        v.error = (e as Error).message;
+      }
+      out.push(v);
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   /* ---------------- VoiceID ---------------- */
 
   async voiceID(domain: string): Promise<VoiceIDView> {
@@ -477,6 +577,20 @@ export class Wallet {
     const record = await this.backend.nameShow(d.name);
     const view: VoiceIDView = { domain: d.domain, record, addr: {} };
     if (!record) return view;
+    if (d.parent) {
+      // Fail closed: a subdomain whose parent history cannot be checked resolves to nothing.
+      let c: SubdomainCheck;
+      try {
+        c = await this.subdomainCheck(d.name, record);
+      } catch (e) {
+        view.error = `Cannot check ${d.domain} against its parent: ${(e as Error).message}`;
+        return view;
+      }
+      if (c.status !== 'live') {
+        view.hidden = c;
+        return view;
+      }
+    }
     try {
       const id = parseVoiceID(record.value);
       view.vi = id.vi;
@@ -569,7 +683,7 @@ export class Wallet {
     const domain = head.inscription.domain;
     let attribution: Attribution | null = null;
     if (resolved.complete) {
-      const owner = domain ? ((await this.backend.nameShow(parseDomain(domain).name))?.script ?? null) : null;
+      const owner = domain ? await this.resolvedOwner(parseDomain(domain).name) : null;
       attribution = attribute3(this.net.chain, head.name, head.inscription, owner && addressScript(owner));
     }
     const view: InscriptionView = { name, resolved, domain, attribution, height: rec.height, expired: rec.expired, problem: resolved.problem };

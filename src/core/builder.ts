@@ -172,11 +172,20 @@ export interface NameCommon {
   changeScript: Uint8Array;
 }
 
-/** Step 1 of registration: commit Hash160(salt || name). The name stays secret until the reveal. */
-export function buildNameNew(p: NameCommon & { name: string; salt: Uint8Array; ownerScript: Uint8Array }, sign: KeyLookup): Draft {
+/**
+ * Step 1 of registration: commit Hash160(salt || name). The name stays secret until the reveal.
+ * `extraOutputs` (a subdomain's proof coin, see buildSubdomainFirstUpdate) follow the name output.
+ */
+export function buildNameNew(p: NameCommon & { name: string; salt: Uint8Array; ownerScript: Uint8Array; extraOutputs?: TxOut[] }, sign: KeyLookup): Draft {
   const op: NameOp = { op: 'name_new', hash: commitmentHash(p.name, p.salt) };
   return build(
-    { version: NAME_TX_VERSION, outputs: [{ value: NAME_LOCKED_AMOUNT, script: nameScript(op, p.ownerScript) }], coins: p.coins, feeRate: p.feeRate, changeScript: p.changeScript },
+    {
+      version: NAME_TX_VERSION,
+      outputs: [{ value: NAME_LOCKED_AMOUNT, script: nameScript(op, p.ownerScript) }, ...(p.extraOutputs ?? [])],
+      coins: p.coins,
+      feeRate: p.feeRate,
+      changeScript: p.changeScript,
+    },
     sign,
   );
 }
@@ -223,12 +232,15 @@ export function buildNameUpdate(
   );
 }
 
+/** Value of the plain coin a subdomain reveal spends to prove control of the parent. */
+export const SUBDOMAIN_PROOF_AMOUNT = 10_000n;
+
 /**
- * Subdomain reveal: one tx spends the child's name_new output and the
- * parent's current name output, and creates the child's name_firstupdate and
- * the parent's name_update (same value, same owner: it also renews the
- * parent). This proves the parent holder created the subdomain.
- * Needs Gavin's consensus rule that allows this one two-name pattern.
+ * Subdomain reveal, node rule (voicecoin src/names/main.cpp CheckSubdomainParentProof):
+ * the child's name_firstupdate must also spend a plain (non-name) coin whose
+ * scriptPubKey is exactly the parent's current owner script. The parent's name
+ * output is not touched (Namecoin allows one name input per tx). The proof
+ * coin's value comes back as change.
  */
 export function buildSubdomainFirstUpdate(
   p: NameCommon & {
@@ -237,22 +249,19 @@ export function buildSubdomainFirstUpdate(
     value: Uint8Array;
     nameNewCoin: WalletCoin;
     ownerScript: Uint8Array;
-    parent: { name: string; value: Uint8Array; coin: WalletCoin; script: Uint8Array };
+    proofCoin: WalletCoin;
   },
   sign: KeyLookup,
 ): Draft {
+  if (isNameCoin(p.proofCoin)) throw new BuildError('The parent proof must be a plain coin, not a name output.');
   const child: NameOp = { op: 'name_firstupdate', name: enc(p.name), rand: p.salt, value: p.value };
-  const parent: NameOp = { op: 'name_update', name: enc(p.parent.name), value: p.parent.value };
-  const parentLocked = p.parent.coin.value > NAME_LOCKED_AMOUNT ? p.parent.coin.value : NAME_LOCKED_AMOUNT;
+  const key = (c: WalletCoin) => `${c.txid}:${c.vout}`;
   return build(
     {
       version: NAME_TX_VERSION,
-      fixedInputs: [p.nameNewCoin, p.parent.coin],
-      outputs: [
-        { value: NAME_LOCKED_AMOUNT, script: nameScript(child, p.ownerScript) },
-        { value: parentLocked, script: nameScript(parent, p.parent.script) },
-      ],
-      coins: p.coins,
+      fixedInputs: [p.nameNewCoin, p.proofCoin],
+      outputs: [{ value: NAME_LOCKED_AMOUNT, script: nameScript(child, p.ownerScript) }],
+      coins: p.coins.filter((c) => key(c) !== key(p.proofCoin)),
       feeRate: p.feeRate,
       changeScript: p.changeScript,
     },

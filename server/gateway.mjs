@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { parseOrigins, corsHeaders, createRateLimiter, clientIp, rateKey, bodyLimit, regtestAllowed, preflight, createTtlCache, NodeUnavailable, errorResponse } from './guards.mjs';
 import { createScriptIndex, SCRIPT_HEX_MAX, blocksLimit, latestBlocks } from './scriptindex.mjs';
 import { toBase, createIndex, applyBlock, rewindToCommonAncestor, ParentMismatch, heightLookup, outputEntry, addHistory } from './chainindex.mjs';
+import { checkSubdomain, parentOf, rpcTxLookup, subdomainRegexp } from './subdomains.mjs';
 
 const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:18643';
 const PORT = Number(process.env.PORT || 8787);
@@ -168,6 +169,19 @@ async function nameRecord(name) {
   };
 }
 
+// D3 option B (server/subdomains.mjs): the verdict a resolver must apply to a subdomain.
+// Never throws: a check that cannot run is { status: 'unknown', error } and resolves nothing.
+const blockHeights = new Map();
+async function subdomainVerdict(rec, get = rpcTxLookup(rpc, blockHeights)) {
+  const parent = parentOf(rec.name);
+  if (!parent) return null;
+  try {
+    return await checkSubdomain(rec.name, rec, await nameRecord(parent), get);
+  } catch (e) {
+    return { name: rec.name, parent, status: 'unknown', error: e.message };
+  }
+}
+
 // Never quote below what the node relays: Namecoin-derived nodes default to
 // minrelaytxfee 0.001/kvB = 100 base units per vbyte, not Bitcoin's 1.
 async function feeRate(target) {
@@ -207,14 +221,49 @@ const routes = [
     if (name.length > 255) throw new HttpError(400, 'name too long');
     const r = await nameRecord(name);
     if (!r) throw new HttpError(404, 'name not found');
-    return r;
+    // The raw chain record (wallets need it to manage the name) plus, for a subdomain, the
+    // resolver verdict: anything but status 'live' must not be resolved.
+    const subdomain = await subdomainVerdict(r);
+    return subdomain ? { ...r, subdomain } : r;
+  }],
+  ['GET', /^\/api\/names\/subs\/(.+)$/, async ([n]) => {
+    // Subdomains of a parent, for the registrar warning (D3/D7). Expired ones are left out.
+    const parent = decodeURIComponent(n);
+    const re = parent.length <= 255 ? subdomainRegexp(parent) : null;
+    if (!re) throw new HttpError(400, 'parent must be dns:<label>.voice');
+    const list = await rpc('name_scan', ['', 500, { prefix: 'dns:', regexp: re, valueEncoding: 'hex' }]);
+    const get = rpcTxLookup(rpc, blockHeights);
+    const out = [];
+    for (const x of list.filter((x) => !x.expired).slice(0, 100)) {
+      const r = await nameRecord(x.name);
+      if (r) out.push({ ...r, subdomain: await subdomainVerdict(r, get) });
+    }
+    return out;
   }],
   ['GET', /^\/api\/names\/recent$/, async () => {
     const list = await rpc('name_scan', ['', 500, { prefix: 'dns:' }]);
-    return list.filter((n) => !n.expired).sort((a, b) => b.height - a.height).slice(0, 20)
-      .map((n) => ({ name: n.name, height: n.height, expiresIn: n.expires_in ?? null }));
+    const recent = list.filter((n) => !n.expired).sort((a, b) => b.height - a.height).slice(0, 20);
+    const out = [];
+    for (const n of recent) {
+      // Hidden subdomains (D3-B) are not listed as names.
+      if (parentOf(n.name)) {
+        const r = await nameRecord(n.name);
+        if (!r || (await subdomainVerdict(r))?.status !== 'live') continue;
+      }
+      out.push({ name: n.name, height: n.height, expiresIn: n.expires_in ?? null });
+    }
+    return out;
   }],
-  ['GET', /^\/api\/voice\/resolve\/(.+)$/, async ([d]) => rpc('voice_resolve', [decodeURIComponent(d)])],
+  ['GET', /^\/api\/voice\/resolve\/(.+)$/, async ([d]) => {
+    const domain = decodeURIComponent(d);
+    const name = 'dns:' + domain.replace(/^dns:/, '');
+    if (parentOf(name)) {
+      const r = await nameRecord(name);
+      const v = r && await subdomainVerdict(r);
+      if (v && v.status !== 'live') throw new HttpError(404, `${domain} is hidden by this resolver (${v.status})`);
+    }
+    return rpc('voice_resolve', [domain]);
+  }],
   ['GET', /^\/api\/voice\/show\/([0-9a-f]{64})$/, async ([h]) => rpc('voice_show', [h])],
   ['GET', /^\/api\/voice\/verify\/([0-9a-f]{64})$/, async ([h]) => rpc('voice_verify', [h])],
   ['GET', /^\/api\/blocks$/, async (_, __, q) => {
