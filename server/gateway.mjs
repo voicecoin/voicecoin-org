@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { parseOrigins, corsHeaders, createRateLimiter, clientIp, rateKey, bodyLimit, regtestAllowed, preflight, createTtlCache, NodeUnavailable, errorResponse } from './guards.mjs';
 import { createScriptIndex, SCRIPT_HEX_MAX, blocksLimit, latestBlocks } from './scriptindex.mjs';
 import { toBase, createIndex, applyBlock, rewindToCommonAncestor, ParentMismatch, heightLookup, outputEntry, addHistory } from './chainindex.mjs';
+import { createSyncLoop } from './syncloop.mjs';
 
 const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:18643';
 const PORT = Number(process.env.PORT || 8787);
@@ -109,23 +110,15 @@ async function syncMempool() {
   idx.mempool = { outs, byAddr, spent, history };
 }
 
-let syncing = false;
 let lastSyncOk = false;
-async function sync() {
-  if (syncing) return;
-  syncing = true;
-  try {
-    await syncBlocks();
-    await syncMempool();
-    lastSyncOk = true;
-    if (!idx.ready) { idx.ready = true; console.log(`[gateway] index ready at height ${idx.height}`); }
-  } catch (e) {
-    lastSyncOk = false;
-    console.error('[gateway] sync failed:', e.message);
-  } finally {
-    syncing = false;
-  }
-}
+// Coalesced: a call during a running pass waits for one more pass, so the mine handler's
+// `await sync()` returns only after the index has the new blocks (was a no-op mid-poll).
+const sync = createSyncLoop(async () => {
+  await syncBlocks();
+  await syncMempool();
+  lastSyncOk = true;
+  if (!idx.ready) { idx.ready = true; console.log(`[gateway] index ready at height ${idx.height}`); }
+}, { onError: (e) => { lastSyncOk = false; console.error('[gateway] sync failed:', e.message); } });
 
 /* ---------- API ---------- */
 
@@ -237,7 +230,7 @@ const routes = [
     const { address } = await rpc('decodescript', [body.script]);
     if (!address) throw new HttpError(400, 'not an address script');
     const txid = await rpc('sendtoaddress', [address, 10], process.env.VC_FAUCET_WALLET || '');
-    setTimeout(sync, 50);
+    await sync(); // answer once the index has the faucet tx
     return { txid, amount: (10n * COIN).toString() };
   }],
   ['POST', /^\/api\/regtest\/mine$/, async (_, body) => {
