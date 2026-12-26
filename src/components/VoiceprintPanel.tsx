@@ -10,7 +10,7 @@ import { useWallet } from '../state/wallet'
 import { Review } from './Review'
 import { Alert, Mono, Spinner, VC, useAction } from './ui'
 import { readVoiceID } from '../lib/voiceid'
-import { TEMPLATE_BYTES, shownAttribution, templateSizeError } from '../lib/voiceprint-ui'
+import { TEMPLATE_BYTES, latestOnly, readTemplate, shownAttributions } from '../lib/voiceprint-ui'
 
 // Publishing a voiceprint from a name you hold, in three transactions:
 //   1. reserve vi:<hash> (name_new), 2. publish it after 12 blocks (name_firstupdate),
@@ -53,13 +53,19 @@ export function VoiceprintRecord({ domain }: { domain: string }) {
   if (!wallet && !reader) return null
   if (err) return <Alert kind="warn">{err}</Alert>
   if (!view?.vi) return null
-  const shown = shownAttribution(view)
+  const shown = shownAttributions(view)
   return (
     <div className="panel" data-testid="vp-record">
       <h3><AudioLines size={16} /> Voiceprint</h3>
       <div className="line"><span className="k">Inscription</span><Mono value={`vi:${view.vi}`} n={10} /></div>
       {view.error && <Alert kind="warn">{view.error}</Alert>}
-      {shown && <p data-testid="vp-attribution" data-attribution={shown}>{attributionText(shown, view.domain)}</p>}
+      {shown.lines.map((l) => (
+        <p key={l.source} data-testid="vp-attribution" data-source={l.source} data-attribution={l.attribution}>
+          {shown.lines.length > 1 && <span className="k">{l.source === 'voiceprint' ? 'Voiceprint: ' : 'Inscription: '}</span>}
+          {attributionText(l.attribution, view.domain)}
+        </p>
+      ))}
+      {shown.disagree && <Alert kind="warn"><span data-testid="vp-attribution-mismatch">The voiceprint and the inscription say different things about who signed it. Treat this record with care.</span></Alert>}
       <p className="faint small">Checked in this browser against the name's current holder. Voicecoin does not judge whose voice this is.</p>
       <Link to={`/voiceid/${domain}`} className="small">VoiceID lookup</Link>
     </div>
@@ -98,16 +104,17 @@ export function VoiceprintPanel({ domain }: { domain: string }) {
     setDraft({ d: await make(fee.normal), label, go })
   })
 
-  const clearFile = () => { setTemplate(null); setFileErr(''); setFileKey((k) => k + 1) }
+  const reads = useRef(latestOnly()) // a slow read that finishes after Cancel or a newer pick is dropped
+  const clearFile = () => { reads.current.cancel(); setTemplate(null); setFileErr(''); setFileKey((k) => k + 1) }
   const reset = () => { setOpen(false); clearFile(); setAcks(ACKS.map(() => false)); setMark(null) }
 
   const onFile = async (f: File | undefined) => {
     setTemplate(null); setFileErr('')
-    if (!f) return
-    const sizeErr = templateSizeError(f.size) // before reading: a large file is never loaded
-    if (sizeErr) { setFileErr(sizeErr); return }
-    const bytes = new Uint8Array(await f.arrayBuffer())
-    try { checkEmbedding(modelForTemplate(bytes), bytes); setTemplate(bytes) } catch (e) { setFileErr((e as Error).message) }
+    if (!f) { reads.current.cancel(); return }
+    const r = await readTemplate(f, reads.current, (b) => checkEmbedding(modelForTemplate(b), b))
+    if (!r) return // stale
+    if (r.bytes) setTemplate(r.bytes)
+    else setFileErr(r.error)
   }
 
   const ready = !!template && acks.every(Boolean) && !!mark
