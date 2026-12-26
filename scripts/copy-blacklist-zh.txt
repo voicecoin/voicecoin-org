@@ -1,0 +1,34 @@
+# Extra banned phrases for scripts/check-copy.mjs, one per line.
+# Lines starting with '#' and blank lines are ignored. Matching is
+# case-insensitive; whitespace between words also matches HTML tags.
+# Source: CZ zh blacklist, round 4 (2026-12-26), 30 phrases.
+稳赚
+包赚
+躺赚
+保本
+保值
+增值
+升值
+必涨
+暴涨
+翻倍
+百倍
+暴富
+财富自由
+无风险
+零风险
+收益率
+年化
+高收益
+稳定收益
+保证收益
+投资回报
+回报
+价格将
+币价
+上所
+上交易所
+上币
+空投返利
+兑换主网币
+可兑换
