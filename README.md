@@ -26,9 +26,13 @@ voicecoin-cli -regtest -rpcport=18643 -rpcuser=u -rpcpassword=p createwallet fau
 voicecoin-cli -regtest -rpcport=18643 -rpcuser=u -rpcpassword=p -generate 110
 
 npm install
-PORT=8788 VC_RPC_USER=u VC_RPC_PASSWORD=p VC_FAUCET_WALLET=faucet npm run gateway
+PORT=8788 VC_RPC_USER=u VC_RPC_PASSWORD=p VC_FAUCET_WALLET=faucet VC_ENABLE_REGTEST=1 \
+  VC_ALLOWED_ORIGINS=http://localhost:5191 npm run gateway
 npm run dev                      # http://localhost:5180 (PORT=... to change), /api proxied to :8788
-npm run e2e                      # Playwright: wallet, faucet, reserve, 12 blocks, register, renew, send
+OWN_GATEWAY=http://127.0.0.1:8788 npm run e2e
+                                 # Playwright starts the dev server (:5180) and a production build
+                                 # (:5191) itself: register.spec on dev; wallet without a node, QR,
+                                 # phone layout, own-node register and voiceprint on the build
 npx tsx scripts/smoke-chain.ts   # the same chain path without a browser
 ```
 

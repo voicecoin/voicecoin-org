@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Download, Droplets, KeyRound, Lock, Pickaxe, Send, Unlock } from 'lucide-react'
 import { newMnemonic, isValidMnemonic } from '../core/keys'
-import { parseAmount } from '../core/amount'
+import { formatAmount, parseAmount } from '../core/amount'
 import { isValidAddress } from '../core/address'
 import { bytesToHex } from '../core/bytes'
 import { MIN_PASSPHRASE } from '../core/vault'
@@ -13,8 +13,9 @@ import { NEEDS_NODE, isOffline } from '../lib/offline'
 import { NetworkSelect } from '../components/NetworkSelect'
 import { SignPanel } from '../components/SignVerify'
 import { FeeConfirm } from '../components/FeeConfirm'
+import { ReceiveQr, ScanQr } from '../components/Qr'
 import { isLoopbackGateway } from '../lib/gateway'
-import { Alert, Mono, NameText, Spinner, VC, short, useAction } from '../components/ui'
+import { Alert, NameText, Spinner, VC, short, useAction } from '../components/ui'
 
 export function WalletPage() {
   const w = useWallet()
@@ -131,7 +132,8 @@ function WalletHome() {
               <div style={{ fontSize: 34, fontWeight: 800 }} data-testid="balance">{VC(b.confirmed)}</div>
               <div className="small muted">{b.unconfirmed ? `+ ${VC(b.unconfirmed)} unconfirmed · ` : ''}<span data-testid="locked">{VC(b.lockedInNames)}</span> locked in names</div>
             </>)}
-            <div className="line" style={{ marginTop: 18 }}><span className="k">Receive</span><span data-testid="receive-address"><Mono value={key.address} /></span></div>
+            <h3 style={{ marginTop: 18 }}>Receive</h3>
+            <ReceiveQr address={key.address} />
             {regtest && (
               <div className="row" style={{ marginTop: 16 }}>
                 <button className="btn sm" data-testid="faucet" disabled={a.busy} onClick={() => a.run(async () => {
@@ -189,6 +191,7 @@ function SendPanel() {
   const [amt, setAmt] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [sent, setSent] = useState('')
+  const [note, setNote] = useState('')
   const okTo = !!w.net && isValidAddress(to, w.net)
   return (
     <div className="panel">
@@ -208,6 +211,9 @@ function SendPanel() {
       ) : (
         <div className="stack">
           <input className="input" value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="Voicecoin address" data-testid="send-to" />
+          <ScanQr net={w.net} onResult={(r) => { setTo(r.address); if (r.amount !== undefined) setAmt(formatAmount(r.amount)); setNote(r.label || r.message || '') }} />
+          {note && <p className="faint small" data-testid="send-note">From the QR code: {note}</p>}
+          {to && !okTo && <div className="field-error" data-testid="send-to-error">Not a valid {w.net.label} address.</div>}
           <input className="input" value={amt} onChange={(e) => setAmt(e.target.value.trim())} placeholder="Amount in VC" inputMode="decimal" data-testid="send-amount" />
           <button className="btn" disabled={!okTo || !amt || a.busy} data-testid="send-review" onClick={() => a.run(async () => {
             const fee = await wallet.feeRates()
