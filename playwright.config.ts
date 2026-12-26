@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
-// Needs a regtest node, the gateway (npm run gateway) and the dev server (npm run dev).
+// Run against a production preview (npm run build && npx vite preview --port 5191, SITE_URL=http://localhost:5191).
+// Chain specs skip unless OWN_GATEWAY points at a regtest gateway (VC_ENABLE_REGTEST=1); see each spec.
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 180_000,
