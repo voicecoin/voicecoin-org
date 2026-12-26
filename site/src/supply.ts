@@ -6,7 +6,7 @@
 export const COIN = 100_000_000n;
 export const HALVING_INTERVAL = 210_000;
 export const INITIAL_SUBSIDY = 50_000n * COIN;
-export const TARGET_SPACING_MIN = 10; // draft; final value comes from chainparams
+export const TARGET_SPACING_MIN = 10; // target spacing; chainparams is the source of truth
 export const NAME_EXPIRY_BLOCKS = 52_560; // 365 days at 10 minutes
 
 export interface Era {
@@ -71,5 +71,5 @@ ${body}
 </tbody>
 <tfoot><tr><td colspan="4"><span class="zh">总量上限（整数单位累计）</span><span class="en">Total cap (sum in base units)</span></td><td>${formatCoins(last.cumulative)}</td></tr></tfoot>
 </table>
-<p class="note"><span class="zh">每个周期约 ${years.toFixed(1)} 年（按 ${TARGET_SPACING_MIN} 分钟出块的草案参数）。按整数单位逐次减半，累计总量略低于 210 亿。</span><span class="en">Each era is about ${years.toFixed(1)} years at the draft ${TARGET_SPACING_MIN}-minute block target. Halving in whole base units makes the sum land just under 21 billion.</span></p>`;
+<p class="note"><span class="zh">每个周期约 ${years.toFixed(1)} 年（按 ${TARGET_SPACING_MIN} 分钟出块）。按整数单位逐次减半，累计总量略低于 210 亿。</span><span class="en">Each era is about ${years.toFixed(1)} years at the ${TARGET_SPACING_MIN}-minute block target. Halving in whole base units makes the sum land just under 21 billion.</span></p>`;
 }
