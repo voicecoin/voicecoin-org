@@ -97,6 +97,9 @@ export function serializeInscription(i: Inscription): Uint8Array {
   if (i.signature.length !== 0 && i.signature.length !== SIGNATURE_LENGTH) throw new VoiceprintError('Bad signature length.');
   checkFlags(i.flags, i.signature.length);
   if (i.signature.length && !i.domain) throw new VoiceprintError('A signature needs a domain.');
+  // Node consensus (src/voice/inscription.cpp ParseDomainAndSignature): domain and signature
+  // are both present or both absent; a bare domain is tx-voice-inscription-invalid.
+  if (i.domain && !i.signature.length) throw new VoiceprintError('A domain needs the signature of the key that holds it.');
   const out = concatBytes(
     MAGIC,
     Uint8Array.of(FORMAT_VERSION, i.model, i.flags, d.length),
@@ -130,6 +133,7 @@ export function parseInscription(v: Uint8Array): Inscription {
   checkEmbedding(model, embedding);
   checkFlags(flags, slen);
   if (domain) parseDomain(domain); // throws for an invalid domain field
+  if (!domain !== !slen) throw new VoiceprintError('Domain and signature must be both present or both absent.');
   return { model, flags, domain, signature, embedding };
 }
 
@@ -166,9 +170,11 @@ export function buildInscription(b: BuildInscription): { name: string; value: Ui
   checkEmbedding(model, b.embedding);
   const hash = hashTemplate(model, b.embedding);
   const domain = b.domain ? parseDomain(b.domain).domain : '';
+  // The node refuses a domain without a signature: no key, no domain (v3 build3 does the same by dropping it).
+  if (domain && !b.domainKey) throw new VoiceprintError('A domain needs the key that holds it; leave the domain empty for an unsigned voiceprint.');
   let flags = 0;
   let signature: Uint8Array = new Uint8Array();
-  if (b.domainKey && domain) {
+  if (domain && b.domainKey) {
     if (b.selfPublished && b.permission) throw new VoiceprintError('Choose either own voice or permission, not both.');
     flags = flagsForMark(b.selfPublished ? 'self' : b.permission ? 'permission' : 'none');
     signature = signMessage(signatureMessage(b.chain, bytesToHex(hash), domain, flags), b.domainKey);
