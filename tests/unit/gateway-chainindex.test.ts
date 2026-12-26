@@ -124,13 +124,26 @@ describe('reorg safety', () => {
   })
 
   it('handles thousands of inputs in one block quickly (Set, not O(n^2))', () => {
-    const idx = createIndex()
-    const n = 20_000
-    applyBlock(idx, { time: 1, tx: [{ txid: A, vin: [{ coinbase: '00' }], vout: Array.from({ length: n }, (_, i) => out(i, P2PKH, 0.001)) }] }, 0, 'h0')
-    const t0 = performance.now()
-    applyBlock(idx, { time: 2, previousblockhash: 'h0', tx: [{ txid: B, vin: Array.from({ length: n }, (_, i) => ({ txid: A, vout: i })), vout: [out(0, P2, 19)] }] }, 1, 'h1')
-    expect(performance.now() - t0).toBeLessThan(1000)
-    expect(idx.byAddr.keys(P2PKH).size).toBe(0)
+    // Load-robust: no wall-clock budget (a fixed 1000 ms failed at load ~130-220). Compare the
+    // spend of n and 4n inputs measured in the same run, best of 3: linear work grows ~4x,
+    // O(n^2) work ~16x. Machine speed and load cancel out of the ratio.
+    const spend = (n: number): { ms: number; left: number } => {
+      const idx = createIndex()
+      applyBlock(idx, { time: 1, tx: [{ txid: A, vin: [{ coinbase: '00' }], vout: Array.from({ length: n }, (_, i) => out(i, P2PKH, 0.001)) }] }, 0, 'h0')
+      const blk = { time: 2, previousblockhash: 'h0', tx: [{ txid: B, vin: Array.from({ length: n }, (_, i) => ({ txid: A, vout: i })), vout: [out(0, P2, 19)] }] }
+      const t0 = performance.now()
+      applyBlock(idx, blk, 1, 'h1')
+      return { ms: performance.now() - t0, left: idx.byAddr.keys(P2PKH).size }
+    }
+    const best = (n: number) => {
+      const runs = [spend(n), spend(n), spend(n)]
+      for (const r of runs) expect(r.left).toBe(0)
+      return Math.max(Math.min(...runs.map((r) => r.ms)), 0.05)
+    }
+    best(1_000) // warm up the JIT
+    const small = best(5_000)
+    const big = best(20_000)
+    expect(big / small, `5k inputs ${small.toFixed(1)} ms, 20k inputs ${big.toFixed(1)} ms`).toBeLessThan(10)
   })
 })
 
