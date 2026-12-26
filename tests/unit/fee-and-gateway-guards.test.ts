@@ -1,16 +1,23 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { COIN } from '../../src/core/networks'
-import { MAX_FEE_RATE, FEE_ABS_CONFIRM, checkFeeRate, checkDraftFee, FeeRateError } from '../../src/lib/feeguard'
+import { MAX_FEE_RATE, MIN_FEE_RATE_FLOOR, FEE_ABS_CONFIRM, checkFeeRate, checkDraftFee, FeeRateError } from '../../src/lib/feeguard'
 import { GATEWAY_KEY, GatewayBackend, gatewayUrl, isLoopbackGateway } from '../../src/lib/gateway'
-import { NETWORKS } from '../../src/core/networks'
+import { NETWORKS, MIN_FEE_RATE } from '../../src/core/networks'
 
 describe('fee rate cap', () => {
-  it('accepts 1..MAX_FEE_RATE (Core default maxfeerate, 10 000 per vB) and refuses outside', () => {
+  it('accepts MIN_FEE_RATE..MAX_FEE_RATE (Core default maxfeerate, 10 000 per vB) and refuses outside', () => {
     expect(MAX_FEE_RATE).toBe(10_000n)
     expect(checkFeeRate(100n)).toBe(100n)
     expect(checkFeeRate(MAX_FEE_RATE)).toBe(MAX_FEE_RATE)
     expect(() => checkFeeRate(MAX_FEE_RATE + 1n)).toThrow(FeeRateError)
-    expect(() => checkFeeRate(0n)).toThrow(/at least 1/)
+    expect(() => checkFeeRate(0n)).toThrow(/at least 100/)
+  })
+  it('the floor is the node relay floor, 100 per vB (a tx paying less is never relayed)', () => {
+    expect(MIN_FEE_RATE_FLOOR).toBe(MIN_FEE_RATE)
+    expect(MIN_FEE_RATE_FLOOR).toBe(100n)
+    expect(() => checkFeeRate(1n)).toThrow(FeeRateError)
+    expect(() => checkFeeRate(99n)).toThrow(/at least 100/)
+    expect(checkFeeRate(100n)).toBe(100n)
   })
   it('the gateway backend refuses a hostile quote before anything is built', async () => {
     const mem = new Map<string, string>([[GATEWAY_KEY, 'http://127.0.0.1:8787']])
@@ -18,6 +25,7 @@ describe('fee rate cap', () => {
     const quote = (rate: unknown) => vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ rate }), { status: 200 }))
     const b = new GatewayBackend(NETWORKS.regtest)
     quote('110'); expect(await b.estimateFeeRate(6)).toBe(110n)
+    quote('99'); await expect(b.estimateFeeRate(6)).rejects.toThrow(/at least 100/)
     quote('100000000'); await expect(b.estimateFeeRate(6)).rejects.toThrow(/safety cap/)
     quote('1e9'); await expect(b.estimateFeeRate(6)).rejects.toThrow(/malformed/)
     quote(5e12); await expect(b.estimateFeeRate(6)).rejects.toThrow(/malformed/)
