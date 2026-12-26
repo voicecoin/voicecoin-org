@@ -2,12 +2,15 @@
 // contains price, return or investment promises. Phrase-level and
 // case-insensitive, so plain words such as "the chain guarantees" pass.
 // Usage: node scripts/check-copy.mjs [dir]   (default: dist)
+// Extra phrases: scripts/copy-blacklist-zh.txt (one per line, '#' comments,
+// blank lines ignored); override the file with COPY_BLACKLIST=<path>.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = resolve(root, process.argv[2] ?? 'dist');
+const listFile = resolve(root, process.env.COPY_BLACKLIST ?? 'scripts/copy-blacklist-zh.txt');
 
 export const BANNED = [
   'guaranteed return',
@@ -25,16 +28,25 @@ export const BANNED = [
   '暴富',
 ];
 
+// External wordlist: missing file is fine (built-ins still apply).
+const EXTRA = existsSync(listFile)
+  ? readFileSync(listFile, 'utf8')
+      .split(/\r?\n/)
+      .map((l) => l.replace(/\s+#.*$/, '').trim())
+      .filter((l) => l && !l.startsWith('#'))
+  : [];
+const PHRASES = [...new Set([...BANNED, ...EXTRA])];
+
 // Match each phrase with any run of whitespace (or an HTML tag) between words.
-const patterns = BANNED.map((p) => ({
+// CJK has no spaces, so tags may also sit between two CJK characters
+// (e.g. "可<b>兑换</b>" still matches "可兑换").
+const esc = (c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const CJK = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
+const word = (w) =>
+  [...w].map((c, i, a) => (i && CJK.test(c) && CJK.test(a[i - 1]) ? '(?:<[^>]*>)*' : '') + esc(c)).join('');
+const patterns = PHRASES.map((p) => ({
   phrase: p,
-  re: new RegExp(
-    p
-      .split(/\s+/)
-      .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-      .join('(?:\\s|<[^>]*>)+'),
-    'giu',
-  ),
+  re: new RegExp(p.split(/\s+/).map(word).join('(?:\\s|<[^>]*>)+'), 'giu'),
 }));
 
 function* walk(d) {
@@ -69,4 +81,4 @@ if (hits.length) {
   for (const h of hits) console.error(`  ${h}`);
   process.exit(1);
 }
-console.log(`check-copy: OK, ${files} file(s), ${BANNED.length} phrases, no price/return promises`);
+console.log(`check-copy: OK, ${files} file(s), ${PHRASES.length} phrases (${BANNED.length} built-in + ${PHRASES.length - BANNED.length} from ${relative(root, listFile)}), no price/return promises`);
