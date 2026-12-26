@@ -9,6 +9,7 @@ import { parseDomain } from '../core/names'
 import { useWallet } from '../state/wallet'
 import { Review } from './Review'
 import { Alert, Mono, Spinner, VC, useAction } from './ui'
+import { readVoiceID } from '../lib/voiceid'
 
 // Publishing a voiceprint from a name you hold, in three transactions:
 //   1. reserve vi:<hash> (name_new), 2. publish it after 12 blocks (name_firstupdate),
@@ -39,13 +40,16 @@ export function VoiceprintRecord({ domain }: { domain: string }) {
   const [view, setView] = useState<VoiceIDView | null>(null)
   const [err, setErr] = useState('')
   const wallet = w.wallet
+  // No wallet open: the same check, read-only through the connected node.
+  const reader = !wallet && w.backend && w.online ? w.backend : null
   useEffect(() => {
-    if (!wallet) return
+    if (!wallet && !reader) return
     let live = true
-    wallet.voiceID(domain).then((v) => { if (live) { setView(v); setErr('') } }).catch((e) => live && setErr((e as Error).message))
+    const look = wallet ? wallet.voiceID(domain) : readVoiceID(reader!, reader!.network, domain)
+    look.then((v) => { if (live) { setView(v); setErr('') } }).catch((e) => live && setErr((e as Error).message))
     return () => { live = false }
-  }, [wallet, domain, w.tip, w.version])
-  if (!wallet) return null
+  }, [wallet, reader, domain, w.tip, w.version])
+  if (!wallet && !reader) return null
   if (err) return <Alert kind="warn">{err}</Alert>
   if (!view?.vi) return null
   const vp = view.voiceprint

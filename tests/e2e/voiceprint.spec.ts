@@ -20,7 +20,7 @@ function template(seed: number): Buffer {
 
 test.skip(!process.env.OWN_GATEWAY, 'needs OWN_GATEWAY (regtest node + gateway)')
 
-test('publish a voiceprint and show it on your name', async ({ page }) => {
+test('publish a voiceprint and show it on your name', async ({ page, browser }) => {
   test.setTimeout(240_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -95,6 +95,22 @@ test('publish a voiceprint and show it on your name', async ({ page }) => {
   expect(vi).toBeTruthy()
   const ins = await page.request.get(`${GW}/api/name/${encodeURIComponent(`vi:${vi}`)}`)
   expect(ins.ok()).toBe(true)
+
+  // A visitor with no wallet (fresh browser, only the node set on /node) sees the same check.
+  const visitor = await (await browser.newContext()).newPage()
+  const vErrors: string[] = []
+  visitor.on('pageerror', (e) => vErrors.push(e.message))
+  await visitor.goto('/node')
+  await visitor.getByTestId('gateway-url').fill(GW)
+  await visitor.getByRole('button', { name: 'Connect' }).click()
+  await expect(visitor.getByTestId('net-pill')).toContainText('Regtest')
+  await visitor.evaluate((p) => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')) }, `/name/${domain}`)
+  const vrec = visitor.getByTestId('vp-record')
+  await expect(vrec.getByTestId('vp-attribution')).toHaveAttribute('data-attribution', 'SELF_PUBLISHED')
+  await expect(vrec.getByTestId('vp-attribution')).toContainText(`Signed by the current holder of ${domain}, who declared it is their own voice.`)
+  await expect(visitor.getByTestId('vp-start')).toHaveCount(0) // publishing stays with the holder
+  if (process.env.SHOT_VISITOR) await visitor.screenshot({ path: process.env.SHOT_VISITOR, fullPage: true })
+  expect(vErrors).toEqual([])
 
   expect(errors).toEqual([])
 })
