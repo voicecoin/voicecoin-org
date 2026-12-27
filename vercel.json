@@ -4,5 +4,6 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/((?!api/|brand/|assets/|favicon).*)", "destination": "/index.html" }]
+  "redirects": [{ "source": "/site/download.html", "destination": "/download", "permanent": true }],
+  "rewrites": [{ "source": "/((?!api/|brand/|assets/|site/|favicon).*)", "destination": "/index.html" }]
 }
