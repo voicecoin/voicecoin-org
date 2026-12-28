@@ -80,8 +80,9 @@ for (const p of PAGES) {
   check(`${p} footer icons + menu`, h.includes('class="footer-social"') && h.includes('class="footer-menu"'));
 }
 check('home hero illustration', home0.includes('class="hero"') && home0.includes('src="/img/welcome-img-2.svg"'));
-check('home video streams from the live site', home0.includes('src="https://www.voiceweb.org/video/video-1.mp4"') && home0.includes('preload="none"'));
-check('video not copied into the repo', !existsSync(join(dist, 'video')) && !existsSync(join(root, 'public/video')));
+// Self-hosted so CSP media-src 'self' covers it (9.06 MB, sha256 1ff7071c...).
+check('home video is self-hosted, lazy', home0.includes('src="/video/video-1.mp4"') && home0.includes('preload="none"') && !home0.includes('voiceweb.org/video'));
+check('video shipped in dist', existsSync(join(dist, 'video/video-1.mp4')));
 check('legacy brand assets', ['img/voicecoin-logo.png', 'img/welcome-img-2.svg'].every((f) => existsSync(join(dist, f))));
 check('welcome svg has no script', !/<script|\son\w+=|<foreignObject/i.test(html('img/welcome-img-2.svg')));
 

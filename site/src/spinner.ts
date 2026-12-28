@@ -3,7 +3,7 @@
 export const FRAME_COUNT = 35;
 export const FRAME_MS = 40;
 
-export const frameUrl = (i: number): string => `/img/spinner/spinner-${String(i).padStart(3, '0')}.png`;
+export const frameUrl = (i: number): string => `${import.meta.env.BASE_URL}img/spinner/spinner-${String(i).padStart(3, '0')}.png`;
 
 export function startSpinner(img: HTMLImageElement): () => void {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
