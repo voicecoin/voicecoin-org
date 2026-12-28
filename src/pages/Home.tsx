@@ -38,6 +38,7 @@ export function Home() {
           <p className="vc-lead">An open-source peer-to-peer coin with names on its blockchain.</p>
           <p>Voicecoin is a decentralized network of nodes that keeps a public ledger of coins and of <b>.voice names</b>. A name can point to a payment address and to a voiceprint its holder chooses to publish. The chain records which name points to what; it does not judge or certify anyone.</p>
           <p>It is built on Namecoin and is merge-mined with it. There are 21 billion VC in total, released by mining. Nobody sells coins in advance.</p>
+          <p>Dev fund: in blocks 1 to 209,999, 10% of each block reward goes to a dev-fund address, out of the reward, so the total does not change. A share of name registration and renewal fees also goes to it: 0.1% at first, then set by miner vote, capped at 1%, with no end height. Both rules are in the consensus code.</p>
         </div>
         <div className="vc-two-img"><img src="/brand/icon.svg" alt="" width={200} height={200} /></div>
       </section>
