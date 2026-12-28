@@ -20,6 +20,7 @@ import { parseOrigins, corsHeaders, createRateLimiter, clientIp, rateKey, bodyLi
 import { createScriptIndex, SCRIPT_HEX_MAX, blocksLimit, latestBlocks } from './scriptindex.mjs';
 import { toBase, createIndex, applyBlock, rewindToCommonAncestor, ParentMismatch, heightLookup, outputEntry, addHistory } from './chainindex.mjs';
 import { createSyncLoop } from './syncloop.mjs';
+import { createBroadcast } from './broadcast.mjs';
 
 const RPC_URL = process.env.VC_RPC_URL || 'http://127.0.0.1:18643';
 const PORT = Number(process.env.PORT || 8787);
@@ -122,6 +123,9 @@ const sync = createSyncLoop(async () => {
 
 /* ---------- API ---------- */
 
+// Replies after the index has the tx in its mempool view (was `setTimeout(sync, 50)`).
+const broadcast = createBroadcast({ rpc, sync, badRequest: (m) => new HttpError(400, m) });
+
 const HEX = /^[0-9a-f]*$/;
 const TXID = /^[0-9a-f]{64}$/;
 
@@ -189,12 +193,7 @@ const routes = [
   ['GET', /^\/api\/tx\/([0-9a-f]{64})\/raw$/, async ([t]) => ({ hex: await rpc('getrawtransaction', [t, 0]) })],
   ['GET', /^\/api\/tx\/([0-9a-f]{64})$/, async ([t]) => rpc('getrawtransaction', [t, 1])],
   ['GET', /^\/api\/fee\/(\d{1,3})$/, async ([n]) => ({ rate: (await feeRate(Number(n))).toString() })],
-  ['POST', /^\/api\/broadcast$/, async (_, body) => {
-    if (typeof body?.hex !== 'string' || !HEX.test(body.hex) || body.hex.length > 400_000) throw new HttpError(400, 'hex required');
-    const txid = await rpc('sendrawtransaction', [body.hex]);
-    setTimeout(sync, 50);
-    return { txid };
-  }],
+  ['POST', /^\/api\/broadcast$/, async (_, body) => broadcast(body)],
   ['GET', /^\/api\/name\/(.+)$/, async ([n]) => {
     const name = decodeURIComponent(n);
     if (name.length > 255) throw new HttpError(400, 'name too long');
