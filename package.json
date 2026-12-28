@@ -6,13 +6,15 @@
   "description": "voicecoin.org: Voicecoin names, VoiceID, self-custodial wallet and explorer",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && npm run build:site",
+    "build": "tsc -b && vite build && npm run build:site && npm run scan:dist",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "gateway": "node server/gateway.mjs",
     "e2e": "playwright test",
     "sync-core": "node scripts/sync-core.mjs",
-    "build:site": "cd site && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vite build --base=/site/ && node scripts/check-copy.mjs && cd .. && node scripts/copy-site.mjs"
+    "build:site": "cd site && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vite build --base=/site/ && node scripts/check-copy.mjs && cd .. && node scripts/copy-site.mjs",
+    "test": "vitest run",
+    "scan:dist": "node scripts/scan-dist.mjs dist"
   },
   "dependencies": {
     "@noble/curves": "2.5.1",
@@ -32,7 +34,8 @@
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",
     "typescript": "5.9.3",
-    "vite": "5.4.11"
+    "vite": "5.4.11",
+    "vitest": "^2.1.9"
   },
   "overrides": {
     "rollup": "npm:@rollup/wasm-node@4.28.1"
