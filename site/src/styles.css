@@ -99,6 +99,7 @@ body[data-page="home"] .site-header { position: absolute; top: 0; left: 0; right
 .hero h1 { color: #fff; font-size: clamp(2.5rem, 6vw, 3.5rem); font-weight: 500; margin: 0 0 12px; }
 .hero .tagline { color: #fff; font-size: 1.35rem; font-weight: 700; margin: 0 0 10px; }
 .hero .sub { color: var(--lavender); margin: 0 0 30px; text-wrap: balance; }
+.hero .sub .i { white-space: nowrap; }
 .hero .sub code { color: #fff; }
 .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; margin: 0; }
 .hero-thumb { text-align: right; opacity: 0.9; }
