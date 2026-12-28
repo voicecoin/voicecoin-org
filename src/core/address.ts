@@ -18,7 +18,7 @@ export function encodeP2PKH(pkh: Uint8Array, net: Network): string {
 
 export class AddressError extends Error {}
 
-/** Decodes a VoiceCoin address into its scriptPubKey. Only P2WPKH and P2PKH are accepted. */
+/** Decodes a Voicecoin address into its scriptPubKey. Only P2WPKH and P2PKH are accepted. */
 export function addressToScript(address: string, net: Network): Uint8Array {
   const a = address.trim();
   for (const other of Object.values(NETWORKS))

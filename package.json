@@ -14,7 +14,8 @@
     "sync-core": "node scripts/sync-core.mjs",
     "build:site": "cd site && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vite build --base=/site/ && node scripts/check-copy.mjs && cd .. && node scripts/copy-site.mjs",
     "test": "vitest run",
-    "scan:dist": "node scripts/scan-dist.mjs dist"
+    "scan:dist": "node scripts/scan-dist.mjs dist",
+    "e2e:csp": "npm run build && playwright test -c playwright.csp.config.ts"
   },
   "dependencies": {
     "@noble/curves": "2.5.1",
@@ -22,10 +23,12 @@
     "@scure/base": "2.5.1",
     "@scure/bip32": "2.5.0",
     "@scure/bip39": "2.5.0",
+    "jsqr": "1.4.0",
     "lucide-react": "0.460.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "react-router-dom": "6.28.0"
+    "react-router-dom": "6.28.0",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
