@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CalendarClock, Check, Clock, Lock, RefreshCw, Send, Wallet as WalletIcon } from 'lucide-react'
-import { parseDomain, formatCountdown, expiry, type ParsedDomain } from '../core/names'
+import { parseDomain, expiry, type ParsedDomain } from '../core/names'
+import { countdownText } from '../lib/i18n-core'
 import { addressScript } from '../core/script'
 import { scriptToAddress, isValidAddress } from '../core/address'
 import { hexToBytes } from '../core/bytes'
@@ -187,7 +188,7 @@ function DetailsPanel({ rec, owner, you }: { rec: NameWire; owner: string | null
       <div className="stack" style={{ marginTop: 12 }}>
         <div className="line"><span className="k">{t('Holder')}</span>{owner ? <Mono value={owner} n={8} /> : '—'}{you && <span className="badge you">{t('You')}</span>}</div>
         <div className="line"><span className="k">{t('Last update')}</span><Link className="mono" to={`/explorer/tx/${rec.txid}`}>{t('block {n}', { n: rec.height })}</Link></div>
-        <div className="line"><span className="k"><CalendarClock size={14} /> {t('Expires')}</span><span data-testid="expiry">{e ? (e.expired ? t('Expired') : `${formatCountdown(e)}, ${t('block {n}', { n: e.expiresAtHeight })}`) : '—'}</span></div>
+        <div className="line"><span className="k"><CalendarClock size={14} /> {t('Expires')}</span><span data-testid="expiry">{e ? (e.expired ? t('Expired') : `${countdownText(e, t)}, ${t('block {n}', { n: e.expiresAtHeight })}`) : '—'}</span></div>
         <div className="line"><span className="k">{t('Value')}</span><span className="mono small" style={{ wordBreak: 'break-all' }}>{safeText(rec.value)}</span></div>
       </div>
     </div>
