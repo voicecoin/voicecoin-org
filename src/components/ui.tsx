@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Check, Copy, Loader2 } from 'lucide-react'
 import { formatWithTicker } from '../core/amount'
+import { useT } from '../i18n'
+import { errorText } from '../lib/i18n-core'
 
 function hash(s: string) {
   let h = 2166136261
@@ -55,7 +57,10 @@ export function Spinner({ size = 16 }: { size?: number }) {
 }
 
 export function Alert({ kind = 'bad', children }: { kind?: 'bad' | 'warn' | 'ok' | 'info'; children: ReactNode }) {
-  return <div className={`alert ${kind}`} role={kind === 'bad' ? 'alert' : 'status'}>{children}</div>
+  const t = useT()
+  // A bare string here is almost always an error message from src/core or the gateway.
+  const body = typeof children === 'string' ? errorText(children, t) : children
+  return <div className={`alert ${kind}`} role={kind === 'bad' ? 'alert' : 'status'}>{body}</div>
 }
 
 /** Runs an async action with a busy flag and an error message. */

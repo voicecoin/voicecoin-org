@@ -7,6 +7,7 @@ import { ZH } from '../../src/zh'
 import { translate } from '../../src/i18n'
 import { ATTRIBUTION_TEXT } from '../../src/core/voiceprint'
 import { NEEDS_NODE } from '../../src/lib/offline'
+import { CORE_ERRORS, countdownText, errorText } from '../../src/lib/i18n-core'
 
 const SRC = join(import.meta.dirname, '../../src')
 
@@ -32,6 +33,7 @@ function constants(): string[] {
     [...noNodeText.matchAll(/'((?:\\.|[^'])*)'/g)].map((m) => m[1]).join(''),
     NEEDS_NODE,
     ...Object.values(ATTRIBUTION_TEXT),
+    ...CORE_ERRORS,
   ]
 }
 
@@ -60,5 +62,16 @@ describe('Chinese version', () => {
     expect(translate('zh', 'no such line {x}', { x: 1 })).toBe('no such line 1')
     expect(translate('en', 'Register {name}', { name: 'a.voice' })).toBe('Register a.voice')
     expect(translate('zh', 'Register {name}', { name: 'a.voice' })).toBe('注册 a.voice')
+  })
+
+  it('translates core errors and the countdown without touching src/core', () => {
+    const zh = (en: string, v?: Record<string, string | number>) => translate('zh', en, v)
+    expect(errorText('Not enough funds: need 1.5 VC, have 0.2 VC.', zh)).toBe('余额不足：需要 1.5 VC，现有 0.2 VC。')
+    expect(errorText('Wallet is locked.', zh)).toBe('钱包已锁定。')
+    expect(errorText('some new gateway error', zh)).toBe('some new gateway error')
+    expect(errorText('Wallet is locked.', (en) => en)).toBe('Wallet is locked.')
+    const e = { expired: false, secondsLeft: 2 * 86400 + 3 * 3600, blocksLeft: 120, expiresAtHeight: 900, warn: false }
+    expect(countdownText(e as never, zh)).toBe('约 2 天 3 小时（120 个区块）')
+    expect(countdownText(e as never, (en, v) => translate('en', en, v))).toBe('about 2 days 3 h (120 blocks)')
   })
 })

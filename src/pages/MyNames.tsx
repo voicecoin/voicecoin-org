@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useWallet } from '../state/wallet'
 import { Avatar, NameText } from '../components/ui'
-import { formatCountdown } from '../core/names'
+import { countdownText } from '../lib/i18n-core'
 import { useT } from '../i18n'
 
 export function MyNames() {
@@ -26,7 +26,7 @@ export function MyNames() {
             <Link to={`/name/${n.name.slice(4)}`} className="ncard" key={n.name}>
               <div className="art"><Avatar seed={n.name} size={64} /></div>
               <div className="body"><div className="nm"><NameText name={n.name} /></div>
-                <div className={`small ${n.expiry?.warn ? 'warn-text' : 'muted'}`}>{n.expiry ? formatCountdown(n.expiry) : t('Unconfirmed')}</div></div>
+                <div className={`small ${n.expiry?.warn ? 'warn-text' : 'muted'}`}>{n.expiry ? countdownText(n.expiry, t) : t('Unconfirmed')}</div></div>
             </Link>
           ))}
         </div>

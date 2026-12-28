@@ -83,7 +83,7 @@ a:hover { text-decoration: underline; }
 .line .k { color: var(--muted); font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 a.line { padding: 8px 10px; border-radius: 4px; border: 1px solid var(--border); color: var(--text); }
 a.line:hover { border-color: var(--border-strong); text-decoration: none; }
-.xp-table { width: 100%; border-collapse: collapse; }
+.xp-table { width: 100%; border-collapse: collapse; min-width: 0; }
 .xp-table th, .xp-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
 .xp-pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 14px 16px; font-family: var(--mono); font-size: 13px; overflow-x: auto; color: var(--text); }
 .word { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; color: var(--text); }
