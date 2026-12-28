@@ -123,14 +123,38 @@ describe('reorg safety', () => {
     expect(idx.utxos.size).toBe(0)
   })
 
-  it('handles thousands of inputs in one block quickly (Set, not O(n^2))', () => {
-    const idx = createIndex()
-    const n = 20_000
-    applyBlock(idx, { time: 1, tx: [{ txid: A, vin: [{ coinbase: '00' }], vout: Array.from({ length: n }, (_, i) => out(i, P2PKH, 0.001)) }] }, 0, 'h0')
-    const t0 = performance.now()
-    applyBlock(idx, { time: 2, previousblockhash: 'h0', tx: [{ txid: B, vin: Array.from({ length: n }, (_, i) => ({ txid: A, vout: i })), vout: [out(0, P2, 19)] }] }, 1, 'h1')
-    expect(performance.now() - t0).toBeLessThan(1000)
-    expect(idx.byAddr.keys(P2PKH).size).toBe(0)
+  it('spending thousands of inputs in one block is O(n) work (Set, not O(n^2))', async () => {
+    // Counts work instead of timing it, so machine load cannot fail it (the fixed 1000 ms budget
+    // failed under load). While applyBlock runs, every array element an Array scan method or array
+    // iterator touches is counted (includes/indexOf/find/some/filter/splice/for-of...). Linear
+    // code does ~4x the work for 4x the inputs; an array-based double-spend check or a scan of
+    // the spends list does ~16x. CHAININDEX_UNDER_TEST points the test at another build of
+    // chainindex.mjs (used to check that it catches an O(n^2) variant).
+    const mod = process.env.CHAININDEX_UNDER_TEST ? await import(/* @vite-ignore */ process.env.CHAININDEX_UNDER_TEST) : { createIndex, applyBlock }
+    const AP = Array.prototype as unknown as Record<string, (...a: unknown[]) => unknown>
+    const scans = ['includes', 'indexOf', 'lastIndexOf', 'find', 'findIndex', 'findLast', 'findLastIndex', 'some', 'every', 'filter', 'forEach', 'map', 'reduce', 'splice']
+    const iterProto = Object.getPrototypeOf([][Symbol.iterator]()) as { next: (...a: unknown[]) => unknown }
+    const work = (n: number): number => {
+      const idx = mod.createIndex()
+      mod.applyBlock(idx, { time: 1, tx: [{ txid: A, vin: [{ coinbase: '00' }], vout: Array.from({ length: n }, (_, i) => out(i, P2PKH, 0.001)) }] }, 0, 'h0')
+      const blk = { time: 2, previousblockhash: 'h0', tx: [{ txid: B, vin: Array.from({ length: n }, (_, i) => ({ txid: A, vout: i })), vout: [out(0, P2, 19)] }] }
+      let count = 0
+      const saved = scans.map((m) => [m, AP[m]] as const)
+      const next = iterProto.next
+      for (const [m, f] of saved) AP[m] = function (this: unknown[], ...a: unknown[]) { count += this.length; return f.apply(this, a) }
+      iterProto.next = function (this: unknown, ...a: unknown[]) { count++; return next.apply(this, a) }
+      try { mod.applyBlock(idx, blk, 1, 'h1') } finally {
+        for (const [m, f] of saved) AP[m] = f
+        iterProto.next = next
+      }
+      expect(idx.byAddr.keys(P2PKH).size).toBe(0)
+      expect(idx.utxos.size).toBe(1)
+      return count
+    }
+    const small = work(2_000)
+    const big = work(8_000)
+    expect(big / small, `work: 2k inputs ${small}, 8k inputs ${big}`).toBeLessThan(6)
+    expect(big, 'work per input').toBeLessThan(8_000 * 20)
   })
 })
 
