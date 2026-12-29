@@ -11,7 +11,8 @@ import type { Draft } from '../core/builder'
 import type { PendingName } from '../core/wallet'
 import { nameWire, type NameWire } from '../lib/gateway'
 import { useWallet } from '../state/wallet'
-import { FeeConfirm } from '../components/FeeConfirm'
+import { Review } from '../components/Review'
+import { VoiceprintPanel, VoiceprintRecord } from '../components/VoiceprintPanel'
 import { Alert, Avatar, Mono, NameText, Spinner, VC, useAction } from '../components/ui'
 
 export function NamePage() {
@@ -61,8 +62,10 @@ export function NamePage() {
         <div>
           {pending ? <PendingPanel p={pending} /> : available ? <RegisterPanel d={d} /> : <RecordPanel rec={rec!} owner={owner} />}
           {mine && !pending && <ManagePanel name={d.name} />}
+          {mine?.confirmed && !pending && !d.parent && <VoiceprintPanel domain={d.domain} />}
         </div>
         <div>
+          {rec && !available && <VoiceprintRecord domain={d.domain} />}
           {rec && <DetailsPanel rec={rec} owner={owner} you={!!mine} />}
           {!rec && <div className="panel"><h3>Never registered</h3><p className="hint">Nobody has held {d.domain} yet.</p></div>}
         </div>
@@ -78,20 +81,6 @@ function NeedWallet() {
     <div className="stack">
       <p className="hint">{w.status === 'locked' ? 'Unlock your wallet to register this name.' : 'You need a wallet to register a name. It is created in this browser.'}</p>
       <Link to={`/wallet?next=${encodeURIComponent(`/name/${name}`)}`} className="btn primary" data-testid="need-wallet"><WalletIcon size={16} /> {w.status === 'locked' ? 'Unlock wallet' : 'Create wallet'}</Link>
-    </div>
-  )
-}
-
-/** Shows a signed transaction and broadcasts it on confirm. */
-function Review({ draft, label, onConfirm, onCancel, busy }: { draft: Draft; label: string; onConfirm(): void; onCancel(): void; busy: boolean }) {
-  return (
-    <div className="stack" data-testid="review">
-      <div className="line"><span className="k">Network fee</span><span className="mono">{VC(draft.fee)}</span></div>
-      <div className="line"><span className="k">Size</span><span className="mono">{draft.vsize} vB at {draft.feeRate.toString()} per vB</span></div>
-      <div className="row">
-        <FeeConfirm draft={draft}>{(ok) => <button className="btn primary" onClick={onConfirm} disabled={busy || !ok} data-testid="confirm">{busy ? <Spinner /> : <Check size={16} />} {label}</button>}</FeeConfirm>
-        <button className="btn ghost" onClick={onCancel} disabled={busy}>Cancel</button>
-      </div>
     </div>
   )
 }
