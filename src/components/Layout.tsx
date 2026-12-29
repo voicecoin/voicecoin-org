@@ -71,7 +71,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="container vc-foot-cols">
           <div>
             <img src="/brand/light-background.svg" alt="Voicecoin" height={30} />
-            <p>An open-source peer-to-peer coin with .voice names, merge-mined with Namecoin. Record, never certify. Public means permanent.</p>
+            <p>An open-source peer-to-peer coin with .voice names, merge-mined with Bitcoin. Record, never certify. Public means permanent.</p>
           </div>
           <div><h4>Get started</h4><Link to="/download">Download</Link><Link to="/wallet">Web wallet</Link><Link to="/mining">Mining</Link></div>
           <div><h4>Names</h4><Link to="/search">Register a name</Link><Link to="/names">My names</Link><Link to="/voiceid">VoiceID lookup</Link></div>
