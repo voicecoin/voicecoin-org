@@ -9,6 +9,11 @@ import { MIN_PASSPHRASE } from '../core/vault'
 import type { Draft } from '../core/builder'
 import { api } from '../lib/gateway'
 import { useWallet } from '../state/wallet'
+import { NEEDS_NODE, isOffline } from '../lib/offline'
+import { NetworkSelect } from '../components/NetworkSelect'
+import { SignPanel } from '../components/SignVerify'
+import { FeeConfirm } from '../components/FeeConfirm'
+import { isLoopbackGateway } from '../lib/gateway'
 import { Alert, Mono, NameText, Spinner, VC, short, useAction } from '../components/ui'
 
 export function WalletPage() {
@@ -39,7 +44,7 @@ function CreateWallet() {
   const ok = (mode === 'new' ? saved : isValidMnemonic(mnemonic)) && pass.length >= MIN_PASSPHRASE && pass === pass2
   return (
     <div className="page container" style={{ maxWidth: 760 }}>
-      <div className="page-head"><div><h1>Your wallet</h1><p>Keys are created in this browser and never leave it.</p></div></div>
+      <div className="page-head"><div><h1>Your wallet</h1><p>Keys are created in this browser and never leave it. No node is needed to create, restore or sign.</p></div><NetworkSelect /></div>
       <div className="tabs">
         <button className={`tab ${mode === 'new' ? 'active' : ''}`} onClick={() => setMode('new')}>Create new</button>
         <button className={`tab ${mode === 'import' ? 'active' : ''}`} onClick={() => setMode('import')} data-testid="tab-import">Import phrase</button>
@@ -80,6 +85,7 @@ function UnlockWallet() {
   const [pass, setPass] = useState('')
   return (
     <div className="page container" style={{ maxWidth: 520 }}>
+      <NetworkSelect />
       <div className="panel">
         <h3><Unlock size={16} /> Unlock wallet</h3>
         <form className="stack" onSubmit={(e) => { e.preventDefault(); a.run(() => w.unlock(pass)) }}>
@@ -99,11 +105,12 @@ function WalletHome() {
   const a = useAction()
   const key = wallet.receiveKey()
   const b = wallet.balance
-  const regtest = w.net?.id === 'regtest'
+  const offline = isOffline(wallet.backend)
+  const regtest = w.net.id === 'regtest' && !offline
   return (
     <div className="page container">
       <div className="page-head">
-        <div><h1>Wallet</h1><p>{w.net?.label} · keys stay in this browser</p></div>
+        <div><h1>Wallet</h1><p>{w.net.label} · keys stay in this browser{offline ? ' · no node connected' : ''}</p></div>
         <div className="row">
           <button className="btn sm" onClick={() => {
             const blob = new Blob([w.exportVault() ?? ''], { type: 'application/json' })
@@ -113,12 +120,17 @@ function WalletHome() {
         </div>
       </div>
       {w.error && <Alert kind="warn">{w.error}</Alert>}
+      <GatewayLine />
       <div className="two-col">
         <div>
           <div className="panel">
             <div className="small muted">Balance</div>
-            <div style={{ fontSize: 34, fontWeight: 800 }} data-testid="balance">{VC(b.confirmed)}</div>
-            <div className="small muted">{b.unconfirmed ? `+ ${VC(b.unconfirmed)} unconfirmed · ` : ''}{VC(b.lockedInNames)} locked in names</div>
+            {offline ? (
+              <p className="hint" data-testid="balance-needs-node">{NEEDS_NODE} <Link to="/node">Connect your node</Link> or use Voicecoin Qt.</p>
+            ) : (<>
+              <div style={{ fontSize: 34, fontWeight: 800 }} data-testid="balance">{VC(b.confirmed)}</div>
+              <div className="small muted">{b.unconfirmed ? `+ ${VC(b.unconfirmed)} unconfirmed · ` : ''}<span data-testid="locked">{VC(b.lockedInNames)}</span> locked in names</div>
+            </>)}
             <div className="line" style={{ marginTop: 18 }}><span className="k">Receive</span><span data-testid="receive-address"><Mono value={key.address} /></span></div>
             {regtest && (
               <div className="row" style={{ marginTop: 16 }}>
@@ -136,13 +148,14 @@ function WalletHome() {
             )}
             {a.error && <Alert>{a.error}</Alert>}
           </div>
-          <NextStep />
-          <SendPanel />
+          {!offline && <NextStep />}
+          {offline ? <div className="panel"><h3><Send size={16} /> Send VC</h3><p className="hint">{NEEDS_NODE}</p></div> : <SendPanel />}
+          <SignPanel />
         </div>
         <div>
-          <div className="panel">
+          <div className="panel" data-testid="wallet-names">
             <h3>Names</h3>
-            {wallet.names.length === 0 && wallet.pending.length === 0 ? <p className="hint">No names yet. <Link to="/search">Find one</Link>.</p> : (
+            {offline ? <p className="hint">Your names are read from the chain: connect a node to see them.</p> : wallet.names.length === 0 && wallet.pending.length === 0 ? <p className="hint">No names yet. <Link to="/search">Find one</Link>.</p> : (
               <div className="stack" style={{ marginTop: 12 }}>
                 {wallet.pending.filter((p) => !wallet.ownedName(p.name)).map((p) => <Link key={p.name} to={`/name/${p.name.replace(/^dns:/, '')}`} className="line"><NameText name={p.name} /><span className="badge warn">{p.revealTxid ? 'Registering' : 'Reserved'}</span></Link>)}
                 {wallet.names.map((n) => <Link key={n.name} to={n.name.startsWith('dns:') ? `/name/${n.name.slice(4)}` : `/explorer/tx/${n.coin.txid}`} className="line"><NameText name={n.name} /><span className="faint small">{n.expiry ? `${n.expiry.blocksLeft} blocks left` : 'unconfirmed'}</span></Link>)}
@@ -151,7 +164,7 @@ function WalletHome() {
           </div>
           <div className="panel">
             <h3>Activity</h3>
-            {wallet.history.length === 0 ? <p className="hint">No transactions yet.</p> : (
+            {offline ? <p className="hint">Activity is read from the chain: connect a node to see it.</p> : wallet.history.length === 0 ? <p className="hint">No transactions yet.</p> : (
               <div className="stack" style={{ marginTop: 12 }} data-testid="history">
                 {wallet.history.slice(0, 20).map((h) => (
                   <Link key={h.txid} to={`/explorer/tx/${h.txid}`} className="line">
@@ -186,9 +199,9 @@ function SendPanel() {
           <div className="line"><span className="k">Amount</span><span className="mono">{VC(draft.sent)}</span></div>
           <div className="line"><span className="k">Network fee</span><span className="mono">{VC(draft.fee)}</span></div>
           <div className="row">
-            <button className="btn primary" disabled={a.busy} data-testid="send-confirm" onClick={() => a.run(async () => {
+            <FeeConfirm draft={draft}>{(ok) => <button className="btn primary" disabled={a.busy || !ok} data-testid="send-confirm" onClick={() => a.run(async () => {
               setSent(await wallet.broadcast(draft)); setDraft(null); setTo(''); setAmt(''); await w.refresh()
-            })}>{a.busy ? <Spinner /> : 'Send'}</button>
+            })}>{a.busy ? <Spinner /> : 'Send'}</button>}</FeeConfirm>
             <button className="btn ghost" onClick={() => setDraft(null)}>Cancel</button>
           </div>
         </div>
@@ -221,4 +234,19 @@ function NextStep() {
   else if (names.length) body = <>Your names are on chain. <Link to={`/name/${names[0].name.slice(4)}`}>{names[0].name.slice(4)}</Link> · <Link to="/explorer">Explorer</Link></>
   else return null
   return <div className="panel next-step" data-testid="next-step">{body}</div>
+}
+
+/** Which node the wallet trusts for balances, fees and broadcast; warns when it is not on this machine. */
+function GatewayLine() {
+  const w = useWallet()
+  if (w.node !== 'online' || w.gateway === null) return null
+  const local = isLoopbackGateway(w.gateway)
+  return (
+    <div className="panel" data-testid="gateway-line" style={{ padding: '12px 18px' }}>
+      <div className="line"><span className="k">Node gateway</span><span className="mono small" data-testid="gateway-active">{w.gateway || 'this site (dev proxy)'}</span><Link to="/node" className="small">Change</Link></div>
+      {!local && (
+        <Alert kind="warn"><span data-testid="gateway-remote">This gateway is not on your machine. It sees which addresses you look up and can show false balances, payments and names, or quote high fees. Use a gateway next to your own node, on 127.0.0.1.</span></Alert>
+      )}
+    </div>
+  )
 }
