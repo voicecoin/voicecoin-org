@@ -30,7 +30,9 @@ voicecoin-cli -regtest -rpcuser=u -rpcpassword=p -generate 110
 
 npm install
 PORT=8788 VC_RPC_USER=u VC_RPC_PASSWORD=p VC_FAUCET_WALLET=faucet VC_ENABLE_REGTEST=1 \
-  VC_ALLOWED_ORIGINS=http://localhost:5191 npm run gateway
+  VC_RATE_LIMIT=100000 VC_ALLOWED_ORIGINS=http://localhost:5191 npm run gateway
+                                 # VC_RATE_LIMIT: the default 120 req/min is too low for the e2e
+                                 # runs (wallet scans); they fail with "rate limited"
 npm run dev                      # http://localhost:5180 (PORT=... to change), /api proxied to :8788
 OWN_GATEWAY=http://127.0.0.1:8788 npm run e2e
                                  # Playwright starts the dev server (:5180) and a production build

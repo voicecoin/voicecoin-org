@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PenLine, ShieldCheck } from 'lucide-react'
-import { messageSigningAddress, signMessageB64, verifyMessage, verifyVoiceprint, type VoiceprintCheck } from '../lib/offline'
+import { messageSigningAddress, verifyMessage, verifyVoiceprint, type VoiceprintCheck } from '../lib/offline'
 import { useWallet } from '../state/wallet'
 import { Alert } from './ui'
+import { isReservedMessage, RESERVED_REASON, signUserMessage } from '../lib/signguard'
 
 /** Sign a message with the wallet's receive key. Runs in the browser; no node needed. */
 export function SignPanel() {
@@ -14,13 +15,16 @@ export function SignPanel() {
   const signer = messageSigningAddress(key)
   const [msg, setMsg] = useState('')
   const [sig, setSig] = useState('')
+  // Same MESSAGE_MAGIC as voiceprint attestations: never sign text that reads as one.
+  const reserved = isReservedMessage(msg)
   return (
     <div className="panel" data-testid="sign-panel">
       <h3><PenLine size={16} /> Sign a message</h3>
       <p className="hint">Proves you hold <span className="mono small" data-testid="sign-address">{signer}</span>, the legacy form of your receive key, so voicecoin-qt and voicecoin-cli can verify it too. Done in this browser, no node needed. <Link to="/verify">Verify a signature</Link></p>
       <div className="stack">
         <textarea className="textarea" rows={2} value={msg} onChange={(e) => { setMsg(e.target.value); setSig('') }} placeholder="Message" data-testid="sign-message" />
-        <button className="btn" disabled={!msg} data-testid="sign" onClick={() => setSig(signMessageB64(msg, wallet.account.privateKey(key.chain, key.index)))}>Sign</button>
+        {reserved && <Alert><span data-testid="sign-reserved">{RESERVED_REASON}</span></Alert>}
+        <button className="btn" disabled={!msg || reserved} data-testid="sign" onClick={() => setSig(signUserMessage(msg, wallet.account.privateKey(key.chain, key.index)))}>Sign</button>
         {sig && <div className="line"><span className="k">Signature</span><span className="mono small" style={{ wordBreak: 'break-all' }} data-testid="signature">{sig}</span></div>}
       </div>
     </div>

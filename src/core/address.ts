@@ -25,6 +25,8 @@ export function addressToScript(address: string, net: Network): Uint8Array {
     if (other.bech32Hrp !== net.bech32Hrp && a.toLowerCase().startsWith(other.bech32Hrp + "1") && !a.toLowerCase().startsWith(net.bech32Hrp + "1"))
       throw new AddressError("Address is for another network.");
   if (a.toLowerCase().startsWith(net.bech32Hrp + '1')) {
+    // BIP173: all lower or all upper case; mixed case is invalid (the node's DecodeDestination refuses it).
+    if (a !== a.toLowerCase() && a !== a.toUpperCase()) throw new AddressError('Address mixes upper and lower case.');
     let dec;
     try {
       dec = bech32.decode(a.toLowerCase() as `${string}1${string}`);

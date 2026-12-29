@@ -2,7 +2,8 @@
  * Transaction building: coin selection, fee, change, and the name operations.
  * Pure functions over wallet coins; signing takes a key lookup.
  */
-import { DUST_LIMIT, NAME_LOCKED_AMOUNT, NAME_TX_VERSION, TX_VERSION } from './networks';
+import { COINBASE_MATURITY, DUST_LIMIT, HIGH_FEE_ABS, HIGH_FEE_PCT, HIGH_FEE_PCT_FLOOR, MAX_FEE_RATE, MIN_FEE_RATE, NAME_LOCKED_AMOUNT, NAME_TX_VERSION, TX_VERSION } from './networks';
+import { formatWithTicker } from './amount';
 import { classify, nameScript, addressScript, parseNameScript, type NameOp } from './script';
 import { signInput, vsize, txid as txidOf, serializeTx, type Tx, type TxOut } from './tx';
 import { commitmentHash } from './names';
@@ -15,6 +16,8 @@ export interface WalletCoin {
   /** Full scriptPubKey (with name prefix for name outputs). */
   script: Uint8Array;
   height: number | null;
+  /** Output of a coinbase transaction (see Utxo.coinbase). */
+  coinbase?: boolean;
   /** Which wallet key owns the address part. */
   keyRef: { chain: 0 | 1; index: number };
 }
@@ -36,6 +39,45 @@ export interface Draft {
   change?: TxOut;
   /** Sum of non-change outputs. */
   sent: bigint;
+  /** Why the fee looks too high (see feeWarning), or null. Wallet.broadcast refuses such a draft until acceptHighFee(). */
+  highFee: string | null;
+  /** Set by acceptHighFee() after the user explicitly confirmed a high fee. */
+  highFeeAccepted?: boolean;
+}
+
+/** Sanity check on an absolute fee: a reason when it needs a second confirmation, else null. */
+export function feeWarning(fee: bigint, sent: bigint): string | null {
+  if (fee > HIGH_FEE_ABS) return `The network fee (${formatWithTicker(fee)}) is above ${formatWithTicker(HIGH_FEE_ABS)}.`;
+  if (fee > HIGH_FEE_PCT_FLOOR && fee * 100n > sent * HIGH_FEE_PCT) {
+    const pct = sent > 0n ? `${(Number((fee * 10_000n) / sent) / 100).toFixed(2)}%` : 'more than all';
+    return `The network fee (${formatWithTicker(fee)}) is ${pct} of the amount sent.`;
+  }
+  return null;
+}
+
+/** The user saw draft.highFee and confirmed it: returns a copy that broadcast() accepts. */
+export function acceptHighFee(d: Draft): Draft {
+  return { ...d, highFeeAccepted: true };
+}
+
+/** Checks a fee rate quoted by a backend; throws BuildError outside MIN_FEE_RATE..MAX_FEE_RATE. */
+export function checkFeeRate(rate: bigint): bigint {
+  if (rate < MIN_FEE_RATE) throw new BuildError(`Fee rate ${rate} per vbyte is below the node's relay minimum of ${MIN_FEE_RATE}.`);
+  if (rate > MAX_FEE_RATE) throw new BuildError(`Fee rate ${rate} per vbyte is above the safety cap of ${MAX_FEE_RATE}. Nothing was signed; check your node.`);
+  return rate;
+}
+
+/** Confirmations of a coin at chain tip `tip`: 0 while unconfirmed. */
+export function confirmations(c: { height: number | null }, tip: number): number {
+  return c.height === null ? 0 : Math.max(0, tip - c.height + 1);
+}
+
+/**
+ * A coinbase output with fewer than COINBASE_MATURITY confirmations: the node refuses
+ * a transaction that spends it (bad-txns-premature-spend-of-coinbase). Other coins are never immature.
+ */
+export function isImmature(c: { height: number | null; coinbase?: boolean }, tip: number): boolean {
+  return !!c.coinbase && confirmations(c, tip) < COINBASE_MATURITY;
 }
 
 export const isNameCoin = (c: { script: Uint8Array }): boolean => parseNameScript(c.script) !== null;
@@ -72,7 +114,7 @@ export interface BuildParams {
  * dust limit goes to the fee. Deterministic, so previews equal what is signed.
  */
 export function build(p: BuildParams, sign: KeyLookup): Draft {
-  if (p.feeRate < 1n) throw new BuildError('Fee rate must be at least 1 per vbyte.');
+  checkFeeRate(p.feeRate);
   const fixed = p.fixedInputs ?? [];
   const pool = [...p.coins].filter((c) => !isNameCoin(c)).sort((a, b) => (b.value > a.value ? 1 : b.value < a.value ? -1 : 0));
   const chosen: WalletCoin[] = [...fixed];
@@ -117,7 +159,7 @@ export function build(p: BuildParams, sign: KeyLookup): Draft {
 
 function finish(tx: Tx, inputs: WalletCoin[], fee: bigint, feeRate: bigint, change: TxOut | undefined, sign: KeyLookup, sent: bigint): Draft {
   inputs.forEach((c, i) => signInput(tx, i, { value: c.value, script: addressScript(c.script) }, sign(c.keyRef), c.script));
-  return { tx, txid: txidOf(tx), raw: serializeTx(tx), fee, feeRate, vsize: vsize(tx), inputs, change, sent };
+  return { tx, txid: txidOf(tx), raw: serializeTx(tx), fee, feeRate, vsize: vsize(tx), inputs, change, sent, highFee: feeWarning(fee, sent) };
 }
 
 /* ---------------- Name operations ---------------- */

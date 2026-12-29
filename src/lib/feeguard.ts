@@ -4,7 +4,7 @@
 //  1. A hard cap on the quoted rate: above it the quote is refused, nothing is built.
 //  2. A sanity check on the absolute fee of a built transaction: a high fee needs a second,
 //     explicit confirmation before broadcast.
-import { COIN } from '../core/networks'
+import { COIN, MIN_FEE_RATE } from '../core/networks'
 import type { Draft } from '../core/builder'
 
 /**
@@ -21,11 +21,17 @@ export const FEE_PCT_CONFIRM = 5n
 /** ...once it is also above 0.001 VC, so normal name operations (0.01 VC locked, ~0.0003 VC fee) do not trigger it. */
 export const FEE_PCT_FLOOR = COIN / 1000n
 
+/**
+ * Lowest fee rate accepted from a gateway: the node's 100 units/vB relay floor (core MIN_FEE_RATE).
+ * A transaction below it is never relayed, so a lower quote is a broken or hostile node.
+ */
+export const MIN_FEE_RATE_FLOOR = MIN_FEE_RATE
+
 export class FeeRateError extends Error {}
 
-/** Validate a gateway's fee-rate quote; throws above MAX_FEE_RATE or below 1. */
+/** Validate a gateway's fee-rate quote; throws above MAX_FEE_RATE or below MIN_FEE_RATE_FLOOR. */
 export function checkFeeRate(rate: bigint): bigint {
-  if (rate < 1n) throw new FeeRateError(`The node quoted a fee rate of ${rate} per vB; it must be at least 1.`)
+  if (rate < MIN_FEE_RATE_FLOOR) throw new FeeRateError(`The node quoted a fee rate of ${rate} per vB; it must be at least ${MIN_FEE_RATE_FLOOR} (the relay floor).`)
   if (rate > MAX_FEE_RATE) throw new FeeRateError(`The node quoted ${rate} per vB, above the safety cap of ${MAX_FEE_RATE} per vB. Nothing was signed. Check your node.`)
   return rate
 }

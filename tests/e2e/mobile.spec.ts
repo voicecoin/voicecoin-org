@@ -27,7 +27,7 @@ test('phone /wallet home (wallet created): no horizontal overflow', async ({ pag
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(b) })
     if (p === '/tip') return json({ chain: 'main', height: 100, hash: '00'.repeat(32) })
     if (p.startsWith('/script/')) return json([])
-    if (p.startsWith('/fee/')) return json({ rate: '1' })
+    if (p.startsWith('/fee/')) return json({ rate: '100' })
     if (p.startsWith('/name/')) return json({ error: 'not found' }, 404)
     return json({})
   })
