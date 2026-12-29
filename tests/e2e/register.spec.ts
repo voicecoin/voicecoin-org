@@ -1,12 +1,19 @@
 // End to end on regtest, along the key path a visitor takes from the home page:
 // web wallet -> get VC -> find a name -> reserve -> 12 blocks -> register -> explorer.
 // Also: unlock from a name page returns to it, renew, My names, send VC.
+// There is no public API: like a real visitor, the test points the site at its own node on /node.
+//   npm run build && npx vite preview --port 5191
+//   OWN_GATEWAY=http://127.0.0.1:28787 SITE_URL=http://localhost:5191 npx playwright test register
+// (gateway with VC_ENABLE_REGTEST=1 and the site's origin in VC_ALLOWED_ORIGINS)
 import { expect, test, type Page } from '@playwright/test'
 
+const GW = process.env.OWN_GATEWAY ?? 'http://127.0.0.1:28787'
 const PASS = 'correct horse battery'
-const mine = (page: Page, blocks: number) => page.request.post('/api/regtest/mine', { data: { blocks } })
+const mine = (page: Page, blocks: number) => page.request.post(`${GW}/api/regtest/mine`, { data: { blocks } })
 // In-app navigation: a full reload locks the wallet (its key lives only in memory).
 const go = (page: Page, path: string) => page.evaluate((p) => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')) }, path)
+
+test.skip(!process.env.OWN_GATEWAY, 'needs OWN_GATEWAY (regtest node + gateway)')
 
 test('register a .voice name end to end', async ({ page }) => {
   const errors: string[] = []
@@ -25,8 +32,16 @@ test('register a .voice name end to end', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Mining')
   await page.goBack()
 
+  // Point the site at the local node, then back to the home page
+  await page.goto('/node')
+  await page.getByTestId('gateway-url').fill(GW)
+  await page.getByRole('button', { name: 'Connect' }).click()
+  await expect(page.getByTestId('net-pill')).toContainText('Regtest')
+  await go(page, '/')
+
   // 01 Get a wallet (from the home page)
   await page.getByRole('link', { name: 'Web wallet' }).first().click()
+  await expect(page.getByTestId('network')).toHaveValue('regtest')
   await expect(page.getByTestId('words').locator('.word')).toHaveCount(24)
   await page.getByTestId('saved').check()
   await page.getByTestId('pass').fill(PASS)
