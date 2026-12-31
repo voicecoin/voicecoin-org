@@ -1,0 +1,72 @@
+name: CI
+
+# Runs on every pull request and on pushes to master: type check, build, unit tests,
+# and whether src/core still matches voicecoin-wallet.
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_WALLET_TOKEN: ${{ secrets.VC_WALLET_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type check
+        run: npx tsc -b
+
+      - name: Build
+        run: npx vite build
+
+      # voicecoin-wallet is private. With a read-only token in the VC_WALLET_TOKEN
+      # secret it is checked out next to the site; without one the drift tests skip.
+      - name: Check out voicecoin-wallet (for the core drift check)
+        id: wallet
+        if: ${{ env.HAS_WALLET_TOKEN == 'true' }}
+        uses: actions/checkout@v4
+        with:
+          repository: voicecoin/voicecoin-wallet
+          token: ${{ secrets.VC_WALLET_TOKEN }}
+          path: .wallet
+          fetch-depth: 0
+
+      - name: No wallet token
+        if: ${{ steps.wallet.outcome != 'success' }}
+        run: echo "::notice title=Core drift check skipped::Add a read-only token for voicecoin/voicecoin-wallet as the VC_WALLET_TOKEN secret to compare src/core with the wallet."
+
+      # Site copy must match the node (scripts/check-facts.mjs comes with PR #29).
+      # --if-present: a no-op until master has the script.
+      - name: Copy facts
+        run: npm run --if-present check:facts
+
+      # --if-present: master gets its unit tests with PR #6; until then this step is a no-op.
+      - name: Unit tests
+        run: npm run --if-present test
+        env:
+          VC_WALLET_DIR: ${{ steps.wallet.outcome == 'success' && format('{0}/.wallet', github.workspace) || '/nonexistent' }}
+
+      # Not a failure: the wallet may move ahead before the site syncs. It shows as a warning on the PR.
+      - name: Is src/core behind voicecoin-wallet master?
+        if: ${{ steps.wallet.outcome == 'success' && hashFiles('scripts/sync-core.mjs') != '' }}
+        run: |
+          if ! node scripts/sync-core.mjs --wallet .wallet --check --ref origin/master; then
+            echo "::warning title=src/core is behind voicecoin-wallet master::Run npm run sync-core and commit."
+          fi
