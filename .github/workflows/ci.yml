@@ -52,6 +52,11 @@ jobs:
         if: ${{ steps.wallet.outcome != 'success' }}
         run: echo "::notice title=Core drift check skipped::Add a read-only token for voicecoin/voicecoin-wallet as the VC_WALLET_TOKEN secret to compare src/core with the wallet."
 
+      # Site copy must match the node (scripts/check-facts.mjs comes with PR #29).
+      # --if-present: a no-op until master has the script.
+      - name: Copy facts
+        run: npm run --if-present check:facts
+
       # --if-present: master gets its unit tests with PR #6; until then this step is a no-op.
       - name: Unit tests
         run: npm run --if-present test
