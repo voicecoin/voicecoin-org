@@ -1,7 +1,7 @@
 /**
  * Every chain constant the wallet depends on lives in this file.
  *
- * Source: Gavin's VoiceCoin Core tree (Namecoin Core 32 base),
+ * Source: Gavin's Voicecoin Core tree (Namecoin Core 32 base),
  * src/kernel/chainparams.cpp, src/names/main.h, src/common/signmessage.cpp,
  * as read on 2026-12-21. Values marked TODO(gavin) are not final; change them
  * here only, and update tests/networks.test.ts in the same commit.
@@ -56,10 +56,11 @@ export const DUST_LIMIT = 294n;
 /** Minimum relay fee rate in base units per vbyte. TODO(gavin): confirm. */
 export const MIN_FEE_RATE = 1n;
 /**
- * signmessage magic. Gavin's tree still carries Namecoin's string.
- * TODO(gavin): VoiceCoin will most likely switch to "VoiceCoin Signed Message:\n".
+ * signmessage magic, as src/common/signmessage.cpp on the node branch
+ * agi/agi-voicecoin-satoshi/simplify-2026-12-21 (Satoshi, 2026-12-22: nothing is
+ * on mainnet, so protocol strings use the brand spelling).
  */
-export const MESSAGE_MAGIC = 'Namecoin Signed Message:\n';
+export const MESSAGE_MAGIC = 'Voicecoin Signed Message:\n';
 
 const BLOCKS_PER_DAY = 144; // 10-minute blocks
 

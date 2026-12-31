@@ -9,7 +9,9 @@ browser (keys stay here, signs locally)  ->  gateway (server/gateway.mjs, read-o
 ```
 
 - `src/core/`: wallet core vendored from `voicecoin-wallet` (keys, tx builder, name scripts,
-  voiceprint v2, encrypted vault). Commit in `src/core/VENDORED_FROM`.
+  voiceprint v2, encrypted vault). Commit in `src/core/VENDORED_FROM`. Never edit it here:
+  change `voicecoin-wallet`, then `npm run sync-core` (`-- --check` fails on local edits;
+  `-- --check --ref origin/master` fails when the site is behind the wallet). Unit tests: `npm test`.
 - `src/lib/gateway.ts`: the wallet `Backend` over the gateway.
 - `server/gateway.mjs`: JSON API over the node's RPC (whitelisted calls only; the only write
   is `sendrawtransaction` of a transaction the browser signed). Keeps its own script index
@@ -30,4 +32,4 @@ npm run e2e                      # Playwright: wallet, faucet, reserve, 12 block
 npx tsx scripts/smoke-chain.ts   # the same chain path without a browser
 ```
 
-Production: build with `VITE_VC_GATEWAY=https://<gateway host>` or serve `/api` from the same host.
+Production: the site ships with no API endpoint (there is no public Voicecoin API). Chain pages explain how to get a node; a user who runs one starts the gateway next to it and enters its address on the `/node` page (saved in that browser). See deploy/README.md.

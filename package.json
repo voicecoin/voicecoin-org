@@ -12,7 +12,9 @@
     "gateway": "node server/gateway.mjs",
     "e2e": "playwright test",
     "sync-core": "node scripts/sync-core.mjs",
-    "check:facts": "node scripts/check-facts.mjs"
+    "check:facts": "node scripts/check-facts.mjs",
+    "check:zh": "node scripts/check-zh.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@noble/curves": "2.5.1",
@@ -32,7 +34,8 @@
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",
     "typescript": "5.9.3",
-    "vite": "5.4.11"
+    "vite": "5.4.11",
+    "vitest": "^2.1.9"
   },
   "overrides": {
     "rollup": "npm:@rollup/wasm-node@4.28.1"
