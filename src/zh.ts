@@ -221,7 +221,7 @@ export const ZH: Record<string, string> = {
   "Signed release binaries will be listed here once they are published.": "签名的发布版二进制文件发布后会列在这里。",
   "Voicecoin address": "Voicecoin 地址",
   "Voicecoin is a decentralized network of nodes that keeps a public ledger of coins and of": "Voicecoin 是一个去中心化的节点网络，维护一本公开账本，记录币和",
-  "Anyone can mine Voicecoin: on its own with SHA-256d, or merge-mined with Bitcoin.": "任何人都可以挖 Voicecoin：用 SHA-256d 单独挖，或与比特币合并挖矿。",
+  "Anyone can mine Voicecoin: on its own with SHA‑256d, or merge-mined with Bitcoin.": "任何人都可以挖 Voicecoin：用 SHA‑256d 单独挖，或与比特币合并挖矿。",
   "Voiceprint": "声纹",
   "Waiting for the next block to confirm it.": "等待下一个区块确认。",
   "Waiting for the reservation to show up…": "等待预订交易上链…",
