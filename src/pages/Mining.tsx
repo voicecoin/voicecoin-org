@@ -19,7 +19,7 @@ voicecoin-cli -datadir=<dir> submitauxblock <hash> <auxpow>             # when a
       </div>
       <div className="panel">
         <h3>Solo mining</h3>
-        <p className="hint">Run your own node and mine directly. Point SHA-256d mining software at the node with getblocktemplate, or let the node mine a block itself to test.</p>
+        <p className="hint">Run your own node and mine directly. Point SHA-256d mining software at the node with getblocktemplate; it needs at least one peer and a synced node. On regtest or testnet, generatetoaddress lets the node mine a block itself.</p>
         <pre className="xp-pre">{`voicecoind -datadir=<dir> -daemon
 voicecoin-cli -datadir=<dir> getblocktemplate '{"rules":["segwit"]}'    # work for your miner
 voicecoin-cli -datadir=<dir> generatetoaddress 1 <your Voicecoin address>    # CPU-mine a block (testing)`}</pre>
