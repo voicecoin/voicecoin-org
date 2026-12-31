@@ -14,7 +14,8 @@ export function Download() {
         <h3>Build from source</h3>
         <pre className="xp-pre">{`git clone https://github.com/voicecoin/voicecoin
 cd voicecoin
-cmake -B build && cmake --build build -j        # add -DBUILD_GUI=ON (needs Qt) for the desktop wallet
+# add -DBUILD_GUI=ON (needs Qt) for the desktop wallet
+cmake -B build && cmake --build build -j
 ./build/bin/voicecoind -datadir=<dir> -daemon`}</pre>
         <p className="faint small">Signed release binaries will be listed here once they are published.</p>
       </div>
