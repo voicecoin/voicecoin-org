@@ -37,7 +37,7 @@ export function Home() {
           <h2>What is Voicecoin?</h2>
           <p className="vc-lead">An open-source peer-to-peer coin with names on its blockchain.</p>
           <p>Voicecoin is a decentralized network of nodes that keeps a public ledger of coins and of <b>.voice names</b>. A name can point to a payment address and to a voiceprint its holder chooses to publish. The chain records which name points to what; it does not judge or certify anyone.</p>
-          <p>It is built on Namecoin and is merge-mined with it. There are 21 billion VC in total, released by mining. Nobody sells coins in advance.</p>
+          <p>It is built on Namecoin's code. It is merge-mined with Bitcoin, alongside Namecoin, or mined on its own with SHA-256d. There are 21 billion VC in total, released by mining. Anyone can mine.</p>
         </div>
         <div className="vc-two-img"><img src="/brand/icon.svg" alt="" width={200} height={200} /></div>
       </section>
@@ -54,7 +54,7 @@ export function Home() {
           <li>
             <span className="n">02</span>
             <h3>Get some VC</h3>
-            <p>Mine Voicecoin with a merged-mining pool, or receive VC from someone at your wallet address.{regtest ? ' On this test network the web wallet has a faucet.' : ''}</p>
+            <p>Mine Voicecoin with your own node, or merge-mine it on Bitcoin, or receive VC from someone at your wallet address.{regtest ? ' On this test network the web wallet has a faucet.' : ''}</p>
             <div className="row"><Link className="pill" to="/mining">How to mine</Link></div>
           </li>
           <li>
@@ -78,7 +78,7 @@ export function Home() {
           <div className="vc-faq">
             <details><summary>What does a name cost?</summary><p>Network fees only, plus 0.01 VC that stays locked in the name while you hold it.</p></details>
             <details><summary>What happens when a name expires?</summary><p>A name lives about one year (52,560 blocks) after its last update. Renewing is an update with the same value. If it lapses, anyone can register it.</p></details>
-            <details><summary>How is Voicecoin mined?</summary><p>By merged mining with Namecoin: a pool mining Namecoin can mine Voicecoin with the same work. See <Link to="/mining">Mining</Link>.</p></details>
+            <details><summary>How is Voicecoin mined?</summary><p>With SHA-256d, on its own or by merged mining with Bitcoin: a miner on Bitcoin can mine Voicecoin with the same work. See <Link to="/mining">Mining</Link>.</p></details>
             <details><summary>Is a voiceprint audio?</summary><p>No. It is a short speaker embedding, not a recording. Once inscribed it is public and permanent.</p></details>
             <details><summary>Where are my keys?</summary><p>Only on your device. The web wallet encrypts them with your passphrase in this browser and sends the network signed transactions only. Keep your recovery phrase offline.</p></details>
           </div>

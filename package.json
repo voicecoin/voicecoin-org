@@ -11,7 +11,8 @@
     "typecheck": "tsc -b",
     "gateway": "node server/gateway.mjs",
     "e2e": "playwright test",
-    "sync-core": "node scripts/sync-core.mjs"
+    "sync-core": "node scripts/sync-core.mjs",
+    "check:facts": "node scripts/check-facts.mjs"
   },
   "dependencies": {
     "@noble/curves": "2.5.1",
